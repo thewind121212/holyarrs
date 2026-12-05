@@ -13,8 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -305,8 +307,9 @@ func (a *Auth) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "something went wrong; see the log")
 		return
 	}
-	uri := "otpauth://totp/" + url.PathEscape("HolyArrs:"+who.Name) + "?" + url.Values{
-		"secret": {secret}, "issuer": {"HolyArrs"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}.Encode()
+	issuer := a.totpIssuer(r)
+	uri := "otpauth://totp/" + url.PathEscape(issuer+":"+who.Name) + "?" + url.Values{
+		"secret": {secret}, "issuer": {issuer}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}.Encode()
 	out := map[string]any{"secret": secret, "uri": uri}
 	// A code to scan, as rows of "1" (dark) and "0"; left out if the link
 	// is ever too long for one, and the key can still be typed.
@@ -314,6 +317,34 @@ func (a *Auth) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 		out["qr"] = rows
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// totpIssuer picks the issuer label for 2FA authenticator apps and password
+// managers: the request's domain name (or the first configured allowed domain
+// when accessed by IP/localhost), falling back to "HolyArrs".
+func (a *Auth) totpIssuer(r *http.Request) string {
+	isDomain := func(h string) bool {
+		return h != "" && h != "localhost" && net.ParseIP(h) == nil && hostEntryOK(h)
+	}
+	if h := normHost(r.Host); isDomain(h) {
+		return h
+	}
+	for _, h := range a.savedHostList() {
+		if isDomain(h) {
+			return h
+		}
+	}
+	var envDomains []string
+	for h := range a.hosts {
+		if isDomain(h) {
+			envDomains = append(envDomains, h)
+		}
+	}
+	if len(envDomains) > 0 {
+		slices.Sort(envDomains)
+		return envDomains[0]
+	}
+	return "HolyArrs"
 }
 
 // newBackupCodes replaces a user's backup codes inside tx and returns them.

@@ -35,3 +35,26 @@ func TestTwoFactorSetupGivesAQRCode(t *testing.T) {
 		t.Fatal("the key leaked into the code rows as text")
 	}
 }
+
+func TestTwoFactorSetupUsesAllowedDomainAsIssuer(t *testing.T) {
+	f := gated(t, Options{AllowedHosts: []string{"movie.wliafdew.dev"}})
+	own := ownerOf(t, f)
+	resp, out := own.do(t, f, "POST", "/api/v1/auth/two-factor/setup", "")
+	if resp.StatusCode != 200 {
+		t.Fatalf("setup: %d %s", resp.StatusCode, out)
+	}
+	var s struct {
+		URI string   `json:"uri"`
+		QR  []string `json:"qr"`
+	}
+	jsonOf(t, out, &s)
+	if !strings.Contains(s.URI, "issuer=movie.wliafdew.dev") {
+		t.Fatalf("expected domain issuer in uri, got %q", s.URI)
+	}
+	if !strings.HasPrefix(s.URI, "otpauth://totp/movie.wliafdew.dev") {
+		t.Fatalf("expected domain label in uri, got %q", s.URI)
+	}
+	if len(s.QR) < 21 {
+		t.Fatalf("expected valid qr rows, got %d", len(s.QR))
+	}
+}
