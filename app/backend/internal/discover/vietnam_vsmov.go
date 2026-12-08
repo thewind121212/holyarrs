@@ -39,10 +39,6 @@ func (s *VietnamService) fetchVSMovCatalog(ctx context.Context, category, query 
 	switch {
 	case query != "":
 		u = fmt.Sprintf("%s/api/tim-kiem?keyword=%s&page=%d", base, url.QueryEscape(query), page)
-	case category == "shows":
-		u = fmt.Sprintf("%s/api/danh-sach/phim-bo?page=%d&limit=24", base, page)
-	case category == "movies" || category == "theater":
-		u = fmt.Sprintf("%s/api/danh-sach/phim-le?page=%d&limit=24", base, page)
 	case category == "latest":
 		u = fmt.Sprintf("%s/api/danh-sach/phim-moi-cap-nhat?page=%d", base, page)
 	default:
@@ -90,6 +86,12 @@ func (s *VietnamService) fetchVSMovCatalog(ctx context.Context, category, query 
 			kind = "movie"
 		} else if it.Type == "" && strings.EqualFold(it.TMDB.Type, "tv") {
 			kind = "show"
+		}
+		if query == "" && (category == "movies" || category == "theater") && kind != "movie" {
+			continue
+		}
+		if query == "" && category == "shows" && kind != "show" {
+			continue
 		}
 		poster := strings.TrimSpace(it.PosterURL)
 		backdrop := strings.TrimSpace(it.ThumbURL)

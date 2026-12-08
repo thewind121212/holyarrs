@@ -21,14 +21,12 @@
 		type VietnamCategory,
 		type VietnamDetail,
 		type VietnamHistoryItem,
-		type VietnamItem,
-		type VietnamSource
+		type VietnamItem
 	} from '#lib/discover/index.ts';
 
 	let flow: ReturnType<typeof QuickAsk> | undefined = $state();
 
-	let source = $state<VietnamSource>('auto');
-	let category = $state<VietnamCategory>('theater');
+	let category = $state<VietnamCategory>('movies');
 	let year = $state<number>(0);
 	let searchInput = $state('');
 	let activeQuery = $state('');
@@ -56,21 +54,13 @@
 	const nativeAction = $derived(activeCard && flow ? flow.action(activeCard) : null);
 
 	const categories: { id: VietnamCategory; key: string }[] = [
-		{ id: 'theater', key: 'discover.vietnam.catTheater' },
-		{ id: 'shows', key: 'discover.vietnam.catShows' },
 		{ id: 'movies', key: 'discover.vietnam.catMovies' },
+		{ id: 'shows', key: 'discover.vietnam.catShows' },
 		{ id: 'all', key: 'discover.vietnam.catAll' },
 		{ id: 'latest', key: 'discover.vietnam.catLatest' }
 	];
 
 	const years = [0, 2026, 2025, 2024, 2023];
-
-	const sources: { id: VietnamSource; key: string }[] = [
-		{ id: 'auto', key: 'discover.vietnam.sourceAuto' },
-		{ id: 'kkphim', key: 'discover.vietnam.sourceKKPhim' },
-		{ id: 'vsmov', key: 'discover.vietnam.sourceVSMov' },
-		{ id: 'nguonc', key: 'discover.vietnam.sourceNguonC' }
-	];
 
 	async function loadCatalog() {
 		catalogAbort?.abort();
@@ -79,7 +69,7 @@
 		loading = true;
 		loadErr = '';
 		try {
-			catalog = await fetchVietnamCatalog({ source, category, q: activeQuery, year: year || undefined, page: pageNum }, ctrl.signal);
+			catalog = await fetchVietnamCatalog({ source: 'auto', category, q: activeQuery, year: year || undefined, page: pageNum }, ctrl.signal);
 		} catch (e) {
 			if (ctrl.signal.aborted) return;
 			loadErr = message(e) || t('discover.vietnam.loadError');
@@ -92,12 +82,6 @@
 		category = next;
 		activeQuery = '';
 		searchInput = '';
-		pageNum = 1;
-		void loadCatalog();
-	}
-
-	function pickSource(next: VietnamSource) {
-		source = next;
 		pageNum = 1;
 		void loadCatalog();
 	}
@@ -253,14 +237,6 @@
 						<option value={y}>{y === 0 ? t('discover.vietnam.allYears') : String(y)}</option>
 					{/each}
 				</select>
-
-				<div class="vn-source-strip" aria-label={t('discover.vietnam.sourceLabel')}>
-					{#each sources as s (s.id)}
-						<button type="button" class="vn-src" class:active={source === s.id} onclick={() => pickSource(s.id)}>
-							{t(s.key)}
-						</button>
-					{/each}
-				</div>
 			</div>
 		</div>
 	</div>
@@ -398,8 +374,7 @@
 		font: 500 var(--text-sm)/1 var(--font-ui);
 		cursor: pointer;
 	}
-	.vn-strip,
-	.vn-source-strip {
+	.vn-strip {
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -408,12 +383,10 @@
 		padding-bottom: 2px;
 		scrollbar-width: none;
 	}
-	.vn-strip::-webkit-scrollbar,
-	.vn-source-strip::-webkit-scrollbar {
+	.vn-strip::-webkit-scrollbar {
 		display: none;
 	}
-	.vn-chip,
-	.vn-src {
+	.vn-chip {
 		flex-shrink: 0;
 		min-height: 38px;
 		padding: 0 14px;
@@ -424,8 +397,7 @@
 		font: 500 var(--text-sm)/1 var(--font-ui);
 		cursor: pointer;
 	}
-	.vn-chip.active,
-	.vn-src.active {
+	.vn-chip.active {
 		background: var(--accent-fill);
 		border-color: var(--accent-fill);
 		color: var(--text-on-red);
@@ -433,7 +405,6 @@
 	}
 	@media (max-width: 639px) {
 		.vn-chip,
-		.vn-src,
 		.vn-year-select {
 			min-height: 44px;
 		}

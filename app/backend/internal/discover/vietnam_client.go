@@ -301,13 +301,7 @@ func (s *VietnamService) Catalog(ctx context.Context, source, category, query st
 	case vietnamSourceKKPhim:
 		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
 	default:
-		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
-		if err != nil {
-			cat, err = s.fetchNguonCCatalog(ctx, category, query, year, page)
-		}
-		if err != nil {
-			cat, err = s.fetchVSMovCatalog(ctx, category, query, year, page)
-		}
+		cat, err = s.fetchMergedCatalog(ctx, category, query, year, page)
 	}
 	if err != nil {
 		return VietnamCatalog{}, err
@@ -350,24 +344,7 @@ func (s *VietnamService) Detail(ctx context.Context, source, slug string) (Vietn
 	}
 	s.mu.Unlock()
 
-	var (
-		det VietnamDetail
-		err error
-	)
-	switch source {
-	case vietnamSourceNguonC:
-		det, err = s.fetchNguonCDetail(ctx, slug)
-		if err == nil && !vnDetailHasStream(det) {
-			// NguonC often provides embed links only; check KKPhim for matching HLS streams.
-			if kk, kerr := s.fetchKKPhimDetail(ctx, slug); kerr == nil && vnDetailHasStream(kk) {
-				det.Servers = kk.Servers
-			}
-		}
-	case vietnamSourceVSMov:
-		det, err = s.fetchVSMovDetail(ctx, slug)
-	default:
-		det, err = s.fetchKKPhimDetail(ctx, slug)
-	}
+	det, err := s.fetchMergedDetail(ctx, source, slug)
 	if err != nil {
 		return VietnamDetail{}, err
 	}
@@ -386,17 +363,6 @@ func (s *VietnamService) Detail(ctx context.Context, source, slug string) (Vietn
 	return det, nil
 }
 
-func vnDetailHasStream(d VietnamDetail) bool {
-	for _, srv := range d.Servers {
-		for _, ep := range srv.Episodes {
-			if ep.HasStream && ep.m3u8URL != "" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func normalizeVNSource(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case vietnamSourceKKPhim:
@@ -412,12 +378,12 @@ func normalizeVNSource(s string) string {
 
 func normalizeVNCategory(c string) string {
 	switch strings.ToLower(strings.TrimSpace(c)) {
-	case "theater", "cinema":
-		return "theater"
-	case "movies", "shows", "latest", "all":
+	case "theater", "cinema", "movies":
+		return "movies"
+	case "shows", "latest", "all":
 		return strings.ToLower(strings.TrimSpace(c))
 	default:
-		return "theater"
+		return "movies"
 	}
 }
 

@@ -15,7 +15,7 @@ func TestVietnamCatalogAndWatchRelay(t *testing.T) {
 	var srvURL string
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/v1/api/quoc-gia/viet-nam", "/v1/api/danh-sach/phim-chieu-rap":
+		case "/v1/api/quoc-gia/viet-nam", "/v1/api/danh-sach/phim-chieu-rap", "/v1/api/danh-sach/phim-le":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"status": true,
 				"data": map[string]any{
@@ -166,7 +166,7 @@ func TestVietnamVSMovEmbedResolve(t *testing.T) {
 	var gotManifestRef, gotSegRef string
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/danh-sach/phim-le":
+		case "/api/quoc-gia/viet-nam":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"items": []map[string]any{{
 					"slug":            "lat-mat-8",
@@ -381,5 +381,92 @@ func TestVietnamWatchProgressPersistence(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &listResp)
 	if len(listResp.Items) != 1 || listResp.Items[0].Slug != "mai" {
 		t.Fatalf("expected only mai after delete, got %+v", listResp.Items)
+	}
+}
+
+func TestVietnamMergedSourcesAndMovies(t *testing.T) {
+	var srvURL string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/api/danh-sach/phim-chieu-rap":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": true,
+				"data": map[string]any{
+					"APP_DOMAIN_CDN_IMAGE": srvURL,
+					"items": []map[string]any{{
+						"slug": "tho-oi", "name": "Thỏ Ơi!!", "type": "single", "year": 2026,
+						"poster_url": "img/tho.jpg", "tmdb": map[string]any{"id": "1628819"},
+					}},
+					"params": map[string]any{"pagination": map[string]any{"totalItems": 1, "totalItemsPerPage": 24, "currentPage": 1, "totalPages": 1}},
+				},
+			})
+		case "/v1/api/danh-sach/phim-le":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": true,
+				"data": map[string]any{
+					"APP_DOMAIN_CDN_IMAGE": srvURL,
+					"items": []map[string]any{{
+						"slug": "mai", "name": "Mai", "type": "single", "year": 2024, "poster_url": "img/mai.jpg",
+					}},
+					"params": map[string]any{"pagination": map[string]any{"totalItems": 1, "totalItemsPerPage": 24, "currentPage": 1, "totalPages": 1}},
+				},
+			})
+		case "/api/quoc-gia/viet-nam":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"items": []map[string]any{
+					{"slug": "tho-oi", "name": "Thỏ Ơi!!", "type": "single", "year": 2026, "poster_url": srvURL + "/img/tho.jpg"},
+					{"slug": "vsmov-only", "name": "Phim VSMOV", "type": "single", "year": 2025, "poster_url": srvURL + "/img/vs.jpg"},
+				},
+				"pagination": map[string]any{"totalItems": 2, "currentPage": 1, "totalPages": 1},
+			})
+		case "/api/films/quoc-gia/viet-nam":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"paginate": map[string]any{"current_page": 1, "total_page": 1, "total_items": 1},
+				"items": []map[string]any{
+					{"slug": "nguonc-only", "name": "Phim NguonC", "year": 2025, "total_episodes": 1, "thumb_url": srvURL + "/img/nc.jpg"},
+				},
+			})
+		case "/phim/tho-oi":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": true,
+				"movie":  map[string]any{"slug": "tho-oi", "name": "Thỏ Ơi!!", "type": "single", "year": 2026},
+				"episodes": []map[string]any{{
+					"server_name": "Vietsub",
+					"server_data": []map[string]any{{"name": "Full", "slug": "full", "link_m3u8": srvURL + "/kk.m3u8"}},
+				}},
+			})
+		case "/api/phim/tho-oi":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"movie": map[string]any{"slug": "tho-oi", "name": "Thỏ Ơi!!", "type": "single", "year": 2026},
+				"episodes": []map[string]any{{
+					"server_name": "Thuyết Minh",
+					"server_data": []map[string]any{{"name": "Full", "slug": "full", "link_embed": srvURL + "/video/vs1"}},
+				}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer fake.Close()
+	srvURL = fake.URL
+
+	vn := &VietnamService{client: fake.Client(), kkphimBase: fake.URL, nguoncBase: fake.URL, vsmovBase: fake.URL}
+	cat, err := vn.Catalog(t.Context(), "auto", "movies", "", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cat.Items) != 4 {
+		t.Fatalf("expected 4 deduplicated merged movies across theater+movies+vsmov+nguonc, got %d: %+v", len(cat.Items), cat.Items)
+	}
+	if cat.Items[0].Slug != "tho-oi" || cat.Items[0].Source != "kkphim" {
+		t.Fatalf("expected theater hit tho-oi first from kkphim, got %+v", cat.Items[0])
+	}
+
+	det, err := vn.Detail(t.Context(), "kkphim", "tho-oi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(det.Servers) != 2 {
+		t.Fatalf("expected merged servers from KKPhim + VSMOV, got %+v", det.Servers)
 	}
 }
