@@ -43,7 +43,8 @@ func (h *Handlers) vietnamUserID(r *http.Request) int64 {
 func (h *Handlers) vietnamCatalog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page, _ := strconv.Atoi(q.Get("page"))
-	cat, err := h.vietnam().Catalog(r.Context(), q.Get("source"), q.Get("category"), q.Get("q"), page)
+	year, _ := strconv.Atoi(q.Get("year"))
+	cat, err := h.vietnam().Catalog(r.Context(), q.Get("source"), q.Get("category"), q.Get("q"), year, page)
 	if err != nil {
 		webserver.Fail(w, http.StatusBadGateway, "Vietnamese movie source is temporarily unavailable.")
 		return

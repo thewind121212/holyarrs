@@ -862,5 +862,8 @@
 	"discover.vietnam.movieKind": "Movie",
 	"discover.vietnam.showKind": "TV show",
 	"discover.vietnam.cast": "Cast",
-	"discover.vietnam.director": "Director"
+	"discover.vietnam.director": "Director",
+	"discover.vietnam.catTheater": "Movie Theater",
+	"discover.vietnam.yearLabel": "Year",
+	"discover.vietnam.allYears": "All years"
 }

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query string, page int) (VietnamCatalog, error) {
+func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query string, year, page int) (VietnamCatalog, error) {
 	base := s.ncBase()
 	var u string
 	switch {
@@ -52,10 +52,14 @@ func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query
 		if it.TotalEpisodes > 1 {
 			kind = "show"
 		}
-		if category == "movies" && kind != "movie" {
+		if (category == "movies" || category == "theater") && kind != "movie" {
 			continue
 		}
 		if category == "shows" && kind != "show" {
+			continue
+		}
+		y := vnFlexYear(it.Year)
+		if year > 0 && y != year {
 			continue
 		}
 		poster := strings.TrimSpace(it.ThumbURL)
@@ -69,7 +73,7 @@ func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query
 			Name:           strings.TrimSpace(it.Name),
 			OriginName:     strings.TrimSpace(it.OriginalName),
 			Kind:           kind,
-			Year:           vnFlexYear(it.Year),
+			Year:           y,
 			Quality:        strings.TrimSpace(it.Quality),
 			Language:       strings.TrimSpace(it.Language),
 			EpisodeCurrent: strings.TrimSpace(it.CurrentEpisode),

@@ -862,5 +862,8 @@
 	"discover.vietnam.movieKind": "Phim lẻ",
 	"discover.vietnam.showKind": "Phim bộ",
 	"discover.vietnam.cast": "Diễn viên",
-	"discover.vietnam.director": "Đạo diễn"
+	"discover.vietnam.director": "Đạo diễn",
+	"discover.vietnam.catTheater": "Phim chiếu rạp",
+	"discover.vietnam.yearLabel": "Năm",
+	"discover.vietnam.allYears": "Tất cả năm"
 }

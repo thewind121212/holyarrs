@@ -33,7 +33,8 @@
 	const canSaveServer = $derived(session.can('manage_library'));
 
 	let source = $state<VietnamSource>('auto');
-	let category = $state<VietnamCategory>('all');
+	let category = $state<VietnamCategory>('theater');
+	let year = $state<number>(0);
 	let searchInput = $state('');
 	let activeQuery = $state('');
 	let pageNum = $state(1);
@@ -63,12 +64,14 @@
 	let playerSession = $state<VietnamStreamSession | null>(null);
 
 	const categories: { id: VietnamCategory; key: string }[] = [
-		{ id: 'all', key: 'discover.vietnam.catAll' },
-		{ id: 'movies', key: 'discover.vietnam.catMovies' },
+		{ id: 'theater', key: 'discover.vietnam.catTheater' },
 		{ id: 'shows', key: 'discover.vietnam.catShows' },
-		{ id: 'cinema', key: 'discover.vietnam.catCinema' },
+		{ id: 'movies', key: 'discover.vietnam.catMovies' },
+		{ id: 'all', key: 'discover.vietnam.catAll' },
 		{ id: 'latest', key: 'discover.vietnam.catLatest' }
 	];
+
+	const years = [0, 2026, 2025, 2024, 2023];
 
 	const sources: { id: VietnamSource; key: string }[] = [
 		{ id: 'auto', key: 'discover.vietnam.sourceAuto' },
@@ -83,7 +86,7 @@
 		loading = true;
 		loadErr = '';
 		try {
-			catalog = await fetchVietnamCatalog({ source, category, q: activeQuery, page: pageNum }, ctrl.signal);
+			catalog = await fetchVietnamCatalog({ source, category, q: activeQuery, year: year || undefined, page: pageNum }, ctrl.signal);
 		} catch (e) {
 			if (ctrl.signal.aborted) return;
 			loadErr = message(e) || t('discover.vietnam.loadError');
@@ -115,6 +118,12 @@
 
 	function pickSource(next: VietnamSource) {
 		source = next;
+		pageNum = 1;
+		void loadCatalog();
+	}
+
+	function pickYear(next: number) {
+		year = next;
 		pageNum = 1;
 		void loadCatalog();
 	}
@@ -309,12 +318,25 @@
 				{/each}
 			</div>
 
-			<div class="vn-source-strip" aria-label={t('discover.vietnam.sourceLabel')}>
-				{#each sources as s (s.id)}
-					<button type="button" class="vn-src" class:active={source === s.id} onclick={() => pickSource(s.id)}>
-						{t(s.key)}
-					</button>
-				{/each}
+			<div class="vn-right-filters">
+				<select
+					class="vn-year-select"
+					aria-label={t('discover.vietnam.yearLabel')}
+					value={year}
+					onchange={(e) => pickYear(Number((e.currentTarget as HTMLSelectElement).value))}
+				>
+					{#each years as y (y)}
+						<option value={y}>{y === 0 ? t('discover.vietnam.allYears') : String(y)}</option>
+					{/each}
+				</select>
+
+				<div class="vn-source-strip" aria-label={t('discover.vietnam.sourceLabel')}>
+					{#each sources as s (s.id)}
+						<button type="button" class="vn-src" class:active={source === s.id} onclick={() => pickSource(s.id)}>
+							{t(s.key)}
+						</button>
+					{/each}
+				</div>
 			</div>
 		</div>
 	</div>
@@ -516,6 +538,23 @@
 		flex-wrap: wrap;
 		min-width: 0;
 	}
+	.vn-right-filters {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		max-width: 100%;
+		flex-wrap: wrap;
+	}
+	.vn-year-select {
+		min-height: 38px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 1px solid var(--line);
+		background: var(--surface-2);
+		color: var(--text);
+		font: 500 var(--text-sm)/1 var(--font-ui);
+		cursor: pointer;
+	}
 	.vn-strip,
 	.vn-source-strip {
 		display: flex;
@@ -673,6 +712,7 @@
 		}
 		.vn-chip,
 		.vn-src,
+		.vn-year-select,
 		.vn-dl-toggle {
 			min-height: 44px;
 		}

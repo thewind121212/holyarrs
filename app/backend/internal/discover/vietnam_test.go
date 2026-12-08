@@ -17,7 +17,7 @@ func TestVietnamCatalogStreamAndDownload(t *testing.T) {
 	var srvURL string
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/v1/api/quoc-gia/viet-nam":
+		case "/v1/api/quoc-gia/viet-nam", "/v1/api/danh-sach/phim-chieu-rap":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"status": true,
 				"data": map[string]any{
@@ -107,9 +107,9 @@ func TestVietnamCatalogStreamAndDownload(t *testing.T) {
 	mux := http.NewServeMux()
 	h.vietnamRoutes(mux)
 
-	// 1. Catalog + proxied poster
+	// 1. Catalog (Movie Theater default) + proxied poster
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/catalog?source=kkphim&category=all&page=1", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/catalog?source=kkphim&category=theater&page=1", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("catalog status %d: %s", rec.Code, rec.Body.String())
 	}

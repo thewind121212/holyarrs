@@ -2,7 +2,7 @@ import { api } from '#lib/core/api.ts';
 import { to } from '#lib/core/paths.ts';
 
 export type VietnamSource = 'auto' | 'kkphim' | 'nguonc';
-export type VietnamCategory = 'all' | 'movies' | 'shows' | 'cinema' | 'latest';
+export type VietnamCategory = 'theater' | 'shows' | 'movies' | 'all' | 'latest';
 
 export interface VietnamItem {
 	slug: string;
@@ -96,13 +96,14 @@ export function vietnamAssetUrl(path?: string): string {
 }
 
 export function fetchVietnamCatalog(
-	params: { source: VietnamSource; category: VietnamCategory; q?: string; page?: number },
+	params: { source: VietnamSource; category: VietnamCategory; q?: string; year?: number; page?: number },
 	signal?: AbortSignal
 ): Promise<VietnamCatalog> {
 	const qs = new URLSearchParams();
 	qs.set('source', params.source);
 	qs.set('category', params.category);
 	if (params.q?.trim()) qs.set('q', params.q.trim());
+	if (params.year && params.year > 0) qs.set('year', String(params.year));
 	qs.set('page', String(params.page && params.page > 0 ? params.page : 1));
 	return api.get<VietnamCatalog>(`/vietnam/catalog?${qs.toString()}`, signal);
 }

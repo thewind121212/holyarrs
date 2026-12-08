@@ -268,14 +268,17 @@ func (s *VietnamService) getJSON(ctx context.Context, rawURL string, out any) er
 }
 
 // Catalog fetches a page of Vietnamese titles or search matches.
-func (s *VietnamService) Catalog(ctx context.Context, source, category, query string, page int) (VietnamCatalog, error) {
+func (s *VietnamService) Catalog(ctx context.Context, source, category, query string, year, page int) (VietnamCatalog, error) {
 	source = normalizeVNSource(source)
 	category = normalizeVNCategory(category)
 	query = strings.TrimSpace(query)
+	if year < 1900 || year > 2100 {
+		year = 0
+	}
 	if page < 1 {
 		page = 1
 	}
-	cacheKey := fmt.Sprintf("%s|%s|%s|%d", source, category, strings.ToLower(query), page)
+	cacheKey := fmt.Sprintf("%s|%s|%s|%d|%d", source, category, strings.ToLower(query), year, page)
 	s.mu.Lock()
 	if s.catalogCache != nil {
 		if hit, ok := s.catalogCache[cacheKey]; ok && time.Since(hit.at) < vietnamCatalogTTL {
@@ -291,13 +294,13 @@ func (s *VietnamService) Catalog(ctx context.Context, source, category, query st
 	)
 	switch source {
 	case vietnamSourceNguonC:
-		cat, err = s.fetchNguonCCatalog(ctx, category, query, page)
+		cat, err = s.fetchNguonCCatalog(ctx, category, query, year, page)
 	case vietnamSourceKKPhim:
-		cat, err = s.fetchKKPhimCatalog(ctx, category, query, page)
+		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
 	default:
-		cat, err = s.fetchKKPhimCatalog(ctx, category, query, page)
+		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
 		if err != nil {
-			cat, err = s.fetchNguonCCatalog(ctx, category, query, page)
+			cat, err = s.fetchNguonCCatalog(ctx, category, query, year, page)
 		}
 	}
 	if err != nil {
@@ -305,6 +308,9 @@ func (s *VietnamService) Catalog(ctx context.Context, source, category, query st
 	}
 	if cat.Items == nil {
 		cat.Items = []VietnamItem{}
+	}
+	if query == "" && category != "latest" {
+		vnSortNewestFirst(cat.Items)
 	}
 	s.mu.Lock()
 	if s.catalogCache == nil {
@@ -395,10 +401,24 @@ func normalizeVNSource(s string) string {
 
 func normalizeVNCategory(c string) string {
 	switch strings.ToLower(strings.TrimSpace(c)) {
-	case "movies", "shows", "latest", "cinema":
+	case "theater", "cinema":
+		return "theater"
+	case "movies", "shows", "latest", "all":
 		return strings.ToLower(strings.TrimSpace(c))
 	default:
-		return "all"
+		return "theater"
+	}
+}
+
+func vnSortNewestFirst(items []VietnamItem) {
+	for i := 1; i < len(items); i++ {
+		cur := items[i]
+		j := i - 1
+		for j >= 0 && items[j].Year < cur.Year {
+			items[j+1] = items[j]
+			j--
+		}
+		items[j+1] = cur
 	}
 }
 
@@ -427,27 +447,31 @@ func vnFlexYear(raw json.RawMessage) int {
 	return n
 }
 
-func (s *VietnamService) fetchKKPhimCatalog(ctx context.Context, category, query string, page int) (VietnamCatalog, error) {
+func (s *VietnamService) fetchKKPhimCatalog(ctx context.Context, category, query string, year, page int) (VietnamCatalog, error) {
 	base := s.kkBase()
+	yearParam := ""
+	if year > 0 {
+		yearParam = fmt.Sprintf("&year=%d", year)
+	}
 	if query != "" {
-		u := fmt.Sprintf("%s/v1/api/tim-kiem?keyword=%s&page=%d&limit=24", base, url.QueryEscape(query), page)
+		u := fmt.Sprintf("%s/v1/api/tim-kiem?keyword=%s&page=%d&limit=24%s", base, url.QueryEscape(query), page, yearParam)
 		return s.parseKKV1Catalog(ctx, u, category, query, page)
 	}
 	switch category {
+	case "theater":
+		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-chieu-rap?country=viet-nam&sort_field=year&sort_type=desc&page=%d&limit=24%s", base, page, yearParam)
+		return s.parseKKV1Catalog(ctx, u, "theater", "", page)
 	case "movies":
-		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-le?country=viet-nam&page=%d&limit=24", base, page)
-		return s.parseKKV1Catalog(ctx, u, category, "", page)
+		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-le?country=viet-nam&sort_field=year&sort_type=desc&page=%d&limit=24%s", base, page, yearParam)
+		return s.parseKKV1Catalog(ctx, u, "movies", "", page)
 	case "shows":
-		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-bo?country=viet-nam&page=%d&limit=24", base, page)
-		return s.parseKKV1Catalog(ctx, u, category, "", page)
-	case "cinema":
-		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-le?country=viet-nam&sort_field=year&sort_type=desc&page=%d&limit=24", base, page)
-		return s.parseKKV1Catalog(ctx, u, category, "", page)
+		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-bo?country=viet-nam&sort_field=year&sort_type=desc&page=%d&limit=24%s", base, page, yearParam)
+		return s.parseKKV1Catalog(ctx, u, "shows", "", page)
 	case "latest":
 		u := fmt.Sprintf("%s/danh-sach/phim-moi-cap-nhat?page=%d", base, page)
 		return s.parseKKLatestCatalog(ctx, u, page)
 	default:
-		u := fmt.Sprintf("%s/v1/api/quoc-gia/viet-nam?page=%d&limit=24", base, page)
+		u := fmt.Sprintf("%s/v1/api/quoc-gia/viet-nam?sort_field=year&sort_type=desc&page=%d&limit=24%s", base, page, yearParam)
 		return s.parseKKV1Catalog(ctx, u, "all", "", page)
 	}
 }
