@@ -19,6 +19,9 @@ func (h *Handlers) vietnamRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/vietnam/stream", h.vietnamStartStream)
 	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/manifest.m3u8", h.vietnamStreamManifest)
 	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/seg/{n}", h.vietnamStreamSegment)
+	m.HandleFunc("GET /api/v1/vietnam/history", h.vietnamListHistory)
+	m.HandleFunc("PUT /api/v1/vietnam/history", h.vietnamSaveHistory)
+	m.HandleFunc("DELETE /api/v1/vietnam/history/{source}/{slug}", h.vietnamDeleteHistory)
 }
 
 func (h *Handlers) vietnam() *VietnamService {
@@ -238,4 +241,103 @@ func (h *Handlers) resolveVietnamEpisode(w http.ResponseWriter, r *http.Request,
 		return VietnamDetail{}, VietnamEpisode{}, false
 	}
 	return det, eps[epIdx], true
+}
+
+func (h *Handlers) vietnamRawPoster(poster string) string {
+	const prefix = "/api/v1/vietnam/image/"
+	poster = strings.TrimSpace(poster)
+	if id, ok := strings.CutPrefix(poster, prefix); ok {
+		if raw, found := h.vietnam().lookupImage(id); found {
+			return raw
+		}
+		return ""
+	}
+	if strings.HasPrefix(poster, "http://") || strings.HasPrefix(poster, "https://") {
+		return poster
+	}
+	return ""
+}
+
+func (h *Handlers) vietnamProxyPosters(rows []VietnamHistoryRow) {
+	vn := h.vietnam()
+	for i := range rows {
+		if rows[i].Poster != "" && !strings.HasPrefix(rows[i].Poster, "/api/v1/vietnam/image/") {
+			rows[i].Poster = vn.registerImage(rows[i].Poster)
+		}
+	}
+}
+
+func (h *Handlers) vietnamListHistory(w http.ResponseWriter, r *http.Request) {
+	if h.Store == nil {
+		webserver.WriteJSON(w, http.StatusOK, map[string]any{"items": []VietnamHistoryRow{}})
+		return
+	}
+	uid := h.vietnamUserID(r)
+	q := r.URL.Query()
+	source := strings.TrimSpace(q.Get("source"))
+	slug := strings.TrimSpace(q.Get("slug"))
+	var (
+		rows []VietnamHistoryRow
+		err  error
+	)
+	if source != "" && slug != "" {
+		rows, err = readVietnamTitleProgress(r.Context(), h.Store.Read(), uid, source, slug)
+	} else {
+		rows, err = readVietnamHistory(r.Context(), h.Store.Read(), uid, 24)
+	}
+	if err != nil {
+		webserver.Fail(w, http.StatusInternalServerError, "Could not load watch progress.")
+		return
+	}
+	h.vietnamProxyPosters(rows)
+	webserver.WriteJSON(w, http.StatusOK, map[string]any{"items": rows})
+}
+
+func (h *Handlers) vietnamSaveHistory(w http.ResponseWriter, r *http.Request) {
+	var body VietnamHistoryRow
+	if !decodeVNJSON(w, r, &body) {
+		return
+	}
+	body.Source = strings.TrimSpace(body.Source)
+	body.Slug = strings.TrimSpace(body.Slug)
+	body.Name = strings.TrimSpace(body.Name)
+	body.EpisodeName = strings.TrimSpace(body.EpisodeName)
+	if body.Source == "" || body.Slug == "" {
+		webserver.Fail(w, http.StatusBadRequest, "Source and slug are required.")
+		return
+	}
+	if body.ServerIdx < 0 || body.EpisodeIdx < 0 {
+		webserver.Fail(w, http.StatusBadRequest, "Invalid episode selection.")
+		return
+	}
+	if h.Store == nil {
+		webserver.WriteJSON(w, http.StatusOK, body)
+		return
+	}
+	body.Poster = h.vietnamRawPoster(body.Poster)
+	saved, err := upsertVietnamHistory(r.Context(), h.Store, h.vietnamUserID(r), body)
+	if err != nil {
+		webserver.Fail(w, http.StatusInternalServerError, "Could not save watch progress.")
+		return
+	}
+	if saved.Poster != "" {
+		saved.Poster = h.vietnam().registerImage(saved.Poster)
+	}
+	webserver.WriteJSON(w, http.StatusOK, saved)
+}
+
+func (h *Handlers) vietnamDeleteHistory(w http.ResponseWriter, r *http.Request) {
+	source := strings.TrimSpace(r.PathValue("source"))
+	slug := strings.TrimSpace(r.PathValue("slug"))
+	if source == "" || slug == "" {
+		webserver.Fail(w, http.StatusBadRequest, "Source and slug are required.")
+		return
+	}
+	if h.Store != nil {
+		if err := deleteVietnamHistory(r.Context(), h.Store, h.vietnamUserID(r), source, slug); err != nil {
+			webserver.Fail(w, http.StatusInternalServerError, "Could not remove watch progress.")
+			return
+		}
+	}
+	webserver.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

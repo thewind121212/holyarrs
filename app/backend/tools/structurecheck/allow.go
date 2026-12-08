@@ -129,7 +129,8 @@ var tableOwner = map[string]string{
 	"release_stalls":          "mediafiles",
 
 	// discover
-	"hidden": "discover",
+	"hidden":                 "discover",
+	"vietnam_watch_progress": "discover",
 
 	// sources
 	"sources":      "sources",

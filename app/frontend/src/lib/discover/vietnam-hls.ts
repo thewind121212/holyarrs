@@ -118,8 +118,8 @@ export async function attachVietnamHLS(video: HTMLVideoElement, url: string, opt
 			enableWorker: true,
 			...NO_TRACKS
 		});
-
 		hls.autoLevelCapping = -1;
+
 		hls.on(Hls.Events.MANIFEST_PARSED, () => {
 			const mapped: VietnamQualityLevel[] = hls.levels
 				.map((l, index) => ({
@@ -147,10 +147,16 @@ export async function attachVietnamHLS(video: HTMLVideoElement, url: string, opt
 			if (info) opts.onResolution?.(info);
 		});
 
+		let netRetries = 0;
 		hls.on(Hls.Events.ERROR, (_e, data) => {
 			if (!data.fatal) return;
 			if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
 				hls.recoverMediaError();
+				return;
+			}
+			if (data.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries < 2) {
+				netRetries++;
+				hls.startLoad();
 				return;
 			}
 			opts.onFatalError?.(`${data.type}/${data.details}`);

@@ -663,6 +663,7 @@ episode_default_minutes
 episode_group
 episode_group_id
 episode_ids
+episode_idx
 episode_info
 episode_name
 episode_number
@@ -1926,6 +1927,7 @@ serverVersion
 server_admin
 server_data
 server_id
+server_idx
 server_kind
 server_name
 server_state

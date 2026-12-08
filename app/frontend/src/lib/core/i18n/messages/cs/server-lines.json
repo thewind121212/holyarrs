@@ -2532,5 +2532,9 @@
 	"server.discover.upstream-stream-segment-failed": "Upstream stream segment failed.",
 	"server.discover.vietnamese-movie-source-is-temporarily-unavailable": "Vietnamese movie source is temporarily unavailable.",
 	"server.discover.could-not-start-downloads-for-the": "Could not start downloads for the selected episodes.",
-	"server.discover.no-direct-hd-stream-is-available-2": "No direct HD stream is available for the selected episodes."
+	"server.discover.no-direct-hd-stream-is-available-2": "No direct HD stream is available for the selected episodes.",
+	"server.discover.could-not-load-watch-progress": "Could not load watch progress.",
+	"server.discover.could-not-remove-watch-progress": "Could not remove watch progress.",
+	"server.discover.could-not-save-watch-progress": "Could not save watch progress.",
+	"server.discover.source-and-slug-are-required": "Source and slug are required."
 }

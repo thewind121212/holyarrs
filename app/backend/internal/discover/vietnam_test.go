@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/HolyArrs/holyarrs/app/backend/internal/core/database"
 )
 
 func TestVietnamCatalogAndWatchRelay(t *testing.T) {
@@ -283,5 +285,101 @@ func TestVietnamVSMovEmbedResolve(t *testing.T) {
 	}
 	if gotSegRef != srvURL+"/video/abc123" {
 		t.Fatalf("expected embed Referer on segment, got %q", gotSegRef)
+	}
+}
+
+func TestVietnamWatchProgressPersistence(t *testing.T) {
+	st, err := database.Open(t.TempDir(), database.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	uid := int64(7)
+	vn := &VietnamService{}
+	proxied := vn.registerImage("https://phimimg.com/upload/tho-oi.jpg")
+
+	h := &Handlers{Deps: Deps{
+		Store:   st,
+		UserID:  func(*http.Request) int64 { return uid },
+		Vietnam: vn,
+	}}
+	mux := http.NewServeMux()
+	h.vietnamRoutes(mux)
+
+	put := func(body string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/vietnam/history", bytes.NewBufferString(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PUT history status %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	put(`{"source":"kkphim","slug":"tho-oi","name":"Thỏ Ơi!!","kind":"show","tmdb_id":"1628819","year":2026,"poster":"` + proxied + `","server_idx":0,"episode_idx":0,"episode_name":"Tập 1","time":120.5,"duration":2400,"updated_at":1000}`)
+	put(`{"source":"kkphim","slug":"tho-oi","name":"Thỏ Ơi!!","kind":"show","tmdb_id":"1628819","year":2026,"poster":"` + proxied + `","server_idx":0,"episode_idx":1,"episode_name":"Tập 2","time":345,"duration":2400,"updated_at":2000}`)
+	put(`{"source":"vsmov","slug":"mai","name":"Mai","kind":"movie","year":2024,"poster":"https://phimimg.com/mai.jpg","server_idx":0,"episode_idx":0,"episode_name":"Full","time":600,"duration":7800,"updated_at":1500}`)
+
+	// Simulate server restart with a fresh VietnamService so image IDs must re-register from DB.
+	h.Vietnam = &VietnamService{}
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/history", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET history status %d: %s", rec.Code, rec.Body.String())
+	}
+	var listResp struct {
+		Items []VietnamHistoryRow `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(listResp.Items) != 2 {
+		t.Fatalf("expected 2 titles in history, got %d: %+v", len(listResp.Items), listResp.Items)
+	}
+	if listResp.Items[0].Slug != "tho-oi" || listResp.Items[0].EpisodeIdx != 1 || listResp.Items[0].Time != 345 {
+		t.Fatalf("expected latest episode of tho-oi first, got %+v", listResp.Items[0])
+	}
+	if !strings.HasPrefix(listResp.Items[0].Poster, "/api/v1/vietnam/image/") {
+		t.Fatalf("expected re-proxied poster after restart, got %q", listResp.Items[0].Poster)
+	}
+
+	// Title-scoped query returns all episodes for that title.
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/history?source=kkphim&slug=tho-oi", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET title history status %d: %s", rec.Code, rec.Body.String())
+	}
+	listResp.Items = nil
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(listResp.Items) != 2 {
+		t.Fatalf("expected 2 episodes for tho-oi, got %+v", listResp.Items)
+	}
+
+	// Another user sees empty history.
+	uid = 8
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/history", nil))
+	listResp.Items = nil
+	_ = json.Unmarshal(rec.Body.Bytes(), &listResp)
+	if len(listResp.Items) != 0 {
+		t.Fatalf("expected user isolation, got %+v", listResp.Items)
+	}
+
+	// Delete removes title for user 7.
+	uid = 7
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/v1/vietnam/history/kkphim/tho-oi", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE history status %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/vietnam/history", nil))
+	listResp.Items = nil
+	_ = json.Unmarshal(rec.Body.Bytes(), &listResp)
+	if len(listResp.Items) != 1 || listResp.Items[0].Slug != "mai" {
+		t.Fatalf("expected only mai after delete, got %+v", listResp.Items)
 	}
 }

@@ -10,15 +10,18 @@
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import {
 		fetchVietnamDetail,
+		fetchVietnamHistory,
+		formatVietnamTime,
 		readVietnamHistory,
-		saveVietnamHistory,
 		startVietnamStream,
+		syncVietnamHistory,
 		vietnamAssetUrl,
 		vietnamTitleHref,
 		vietnamToExploreCard,
 		vietnamWatchHref,
 		VietnamPlayer,
 		type VietnamDetail,
+		type VietnamHistoryItem,
 		type VietnamStreamSession
 	} from '#lib/discover/index.ts';
 
@@ -33,6 +36,10 @@
 	let detailLoading = $state(false);
 	let detailErr = $state('');
 
+	let progressReady = $state(false);
+	let epProgress = $state<Record<string, VietnamHistoryItem>>({});
+	let savedAtTime = $state(0);
+
 	let session = $state<VietnamStreamSession | null>(null);
 	let startTime = $state(0);
 	let streamLoading = $state(false);
@@ -46,12 +53,24 @@
 	const safeEpIdx = $derived(episodes.length > 0 ? Math.min(epParam, episodes.length - 1) : 0);
 	const hasPrevEp = $derived(safeEpIdx > 0 && !!episodes[safeEpIdx - 1]?.has_stream);
 	const hasNextEp = $derived(safeEpIdx + 1 < episodes.length && !!episodes[safeEpIdx + 1]?.has_stream);
+	const nextEpLabel = $derived(hasNextEp ? episodes[safeEpIdx + 1]?.name ?? '' : '');
 
 	const activeCard = $derived(detail ? vietnamToExploreCard(detail) : null);
 	const nativeAction = $derived(activeCard && flow ? flow.action(activeCard) : null);
 	const titleHref = $derived(detail ? vietnamTitleHref(detail) : '');
 	const hasTmdb = $derived(!!detail?.tmdb_id);
 	const backHref = to('/vietnam');
+
+	function epKey(srv: number, ep: number): string {
+		return `${srv}:${ep}`;
+	}
+
+	function episodeProgressPct(srv: number, ep: number): number {
+		const row = epProgress[epKey(srv, ep)];
+		if (!row || row.time <= 5) return 0;
+		if (!row.duration || row.duration <= 0) return 15;
+		return Math.min(100, Math.max(8, Math.round((row.time / row.duration) * 100)));
+	}
 
 	$effect(() => {
 		const src = sourceParam;
@@ -62,15 +81,40 @@
 			detail = null;
 			detailErr = '';
 			detailLoading = false;
+			progressReady = false;
+			epProgress = {};
 			return;
 		}
 		const ctrl = new AbortController();
 		detailLoading = true;
 		detailErr = '';
-		void fetchVietnamDetail(src, slug, ctrl.signal)
-			.then((d) => {
+		progressReady = false;
+
+		const localMap: Record<string, VietnamHistoryItem> = {};
+		for (const item of readVietnamHistory()) {
+			if (item.source === src && item.slug === slug) {
+				localMap[epKey(item.serverIdx, item.episodeIdx)] = item;
+			}
+		}
+		epProgress = localMap;
+
+		const detailReq = fetchVietnamDetail(src, slug, ctrl.signal);
+		const histReq = fetchVietnamHistory({ source: src, slug }, ctrl.signal).catch(() => [] as VietnamHistoryItem[]);
+
+		void Promise.all([detailReq, histReq])
+			.then(([d, rows]) => {
 				if (ctrl.signal.aborted) return;
+				const merged: Record<string, VietnamHistoryItem> = { ...localMap };
+				for (const r of rows) {
+					const k = epKey(r.serverIdx, r.episodeIdx);
+					const prev = merged[k];
+					if (!prev || r.updatedAt >= prev.updatedAt) {
+						merged[k] = r;
+					}
+				}
+				epProgress = merged;
 				detail = d;
+				progressReady = true;
 			})
 			.catch((e) => {
 				if (ctrl.signal.aborted) return;
@@ -79,16 +123,18 @@
 			.finally(() => {
 				if (!ctrl.signal.aborted) detailLoading = false;
 			});
+
 		return () => ctrl.abort();
 	});
 
 	$effect(() => {
 		const d = detail;
+		const ready = progressReady;
 		const srv = safeServerIdx;
 		const ep = safeEpIdx;
 		const _nonce = retryNonce;
 		void _nonce;
-		if (!d) {
+		if (!d || !ready) {
 			session = null;
 			streamErr = '';
 			streamLoading = false;
@@ -105,10 +151,9 @@
 		let cancelled = false;
 		streamLoading = true;
 		streamErr = '';
-		const saved = readVietnamHistory().find(
-			(h) => h.source === (d.source || sourceParam) && h.slug === d.slug && h.serverIdx === srv && h.episodeIdx === ep
-		);
+		const saved = epProgress[epKey(srv, ep)];
 		const resume = saved && saved.time > 5 && (!saved.duration || saved.time < saved.duration - 20) ? saved.time : 0;
+		savedAtTime = resume;
 
 		void startVietnamStream({
 			source: d.source || sourceParam,
@@ -120,7 +165,7 @@
 				if (cancelled) return;
 				startTime = resume;
 				session = s;
-				saveVietnamHistory({
+				const entry: VietnamHistoryItem = {
 					source: d.source || sourceParam,
 					slug: d.slug,
 					name: d.name,
@@ -134,7 +179,9 @@
 					time: resume,
 					duration: saved?.duration ?? 0,
 					updatedAt: Date.now()
-				});
+				};
+				epProgress = { ...epProgress, [epKey(srv, ep)]: entry };
+				syncVietnamHistory(entry);
 			})
 			.catch((e) => {
 				if (cancelled) return;
@@ -159,11 +206,11 @@
 		});
 	}
 
-	function recordProgress(time: number, duration: number) {
+	function recordProgress(time: number, duration: number, flush: boolean) {
 		const d = detail;
 		const s = session;
 		if (!d || !s) return;
-		saveVietnamHistory({
+		const entry: VietnamHistoryItem = {
 			source: d.source || sourceParam,
 			slug: d.slug,
 			name: d.name,
@@ -177,7 +224,10 @@
 			time,
 			duration,
 			updatedAt: Date.now()
-		});
+		};
+		savedAtTime = time;
+		epProgress = { ...epProgress, [epKey(safeServerIdx, safeEpIdx)]: entry };
+		syncVietnamHistory(entry, flush);
 	}
 
 	async function openNativeFlow() {
@@ -230,13 +280,16 @@
 	{:else}
 		<VietnamPlayer
 			{session}
+			title={detail?.name ?? ''}
 			poster={detail?.backdrop || detail?.poster || ''}
 			{startTime}
 			loading={detailLoading || streamLoading}
 			streamError={streamErr}
 			hasPrev={hasPrevEp}
 			hasNext={hasNextEp}
+			nextLabel={nextEpLabel}
 			switching={streamLoading}
+			{savedAtTime}
 			onprev={() => {
 				if (hasPrevEp) selectPlayback(safeServerIdx, safeEpIdx - 1);
 			}}
@@ -244,7 +297,7 @@
 				if (hasNextEp) selectPlayback(safeServerIdx, safeEpIdx + 1);
 			}}
 			onretry={() => retryNonce++}
-			onprogress={(tm, dur) => recordProgress(tm, dur)}
+			onprogress={(tm, dur, flush) => recordProgress(tm, dur, flush)}
 		/>
 
 		{#if detailLoading && !detail}
@@ -293,14 +346,23 @@
 						<span class="vn-label">{t('discover.vietnam.episodes')} ({episodes.length})</span>
 						<div class="vn-eps">
 							{#each episodes as ep, i (ep.slug + i)}
+								{@const pct = episodeProgressPct(safeServerIdx, i)}
+								{@const savedRow = epProgress[epKey(safeServerIdx, i)]}
 								<button
 									type="button"
 									class="vn-ep"
 									class:active={safeEpIdx === i}
+									class:watched={pct >= 90}
 									disabled={!ep.has_stream}
+									title={savedRow && savedRow.time > 5 ? `${ep.name} · ${formatVietnamTime(savedRow.time)}` : ep.name}
 									onclick={() => selectPlayback(safeServerIdx, i)}
 								>
-									{ep.name}
+									<span class="vn-ep-name">{ep.name}</span>
+									{#if pct > 0}
+										<span class="vn-ep-bar" aria-hidden="true">
+											<span class="vn-ep-bar-fill" style={`width: ${pct}%`}></span>
+										</span>
+									{/if}
 								</button>
 							{/each}
 						</div>
@@ -456,6 +518,8 @@
 	}
 	.vn-pill,
 	.vn-ep {
+		position: relative;
+		overflow: hidden;
 		min-height: 38px;
 		padding: 6px 12px;
 		border-radius: 10px;
@@ -472,9 +536,31 @@
 		color: var(--text-on-red);
 		font-weight: 600;
 	}
+	.vn-ep.watched:not(.active) {
+		border-color: color-mix(in srgb, var(--accent-fill) 40%, var(--line));
+		color: var(--text-muted);
+	}
 	.vn-ep:disabled {
 		opacity: 0.45;
 		cursor: not-allowed;
+	}
+	.vn-ep-name {
+		position: relative;
+		z-index: 1;
+	}
+	.vn-ep-bar {
+		position: absolute;
+		inset: auto 0 0 0;
+		height: 3px;
+		background: rgb(255 255 255 / 0.14);
+	}
+	.vn-ep-bar-fill {
+		display: block;
+		height: 100%;
+		background: var(--accent-fill);
+	}
+	.vn-ep.active .vn-ep-bar-fill {
+		background: rgb(255 255 255 / 0.85);
 	}
 	.vn-eps {
 		display: grid;

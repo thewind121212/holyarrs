@@ -8,6 +8,9 @@ func init() {
 		"POST /api/v1/vietnam/stream",
 		"GET /api/v1/vietnam/stream/{id}/manifest.m3u8",
 		"GET /api/v1/vietnam/stream/{id}/seg/{n}",
+		"GET /api/v1/vietnam/history",
+		"PUT /api/v1/vietnam/history",
+		"DELETE /api/v1/vietnam/history/{source}/{slug}",
 	} {
 		routeOwners[r] = Media
 	}

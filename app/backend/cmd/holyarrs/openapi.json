@@ -38794,6 +38794,76 @@
         "x-holyarrs-scope": "read"
       }
     },
+    "/api/v1/vietnam/history": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Saved watch progress entries."
+          },
+          "500": {
+            "description": "Could not load watch progress."
+          }
+        },
+        "summary": "List Vietnam streaming watch progress for the signed-in user",
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Updated watch progress entry."
+          },
+          "400": {
+            "description": "Invalid request body or episode selection."
+          },
+          "500": {
+            "description": "Could not save watch progress."
+          }
+        },
+        "summary": "Save Vietnam streaming watch progress for the signed-in user",
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "write"
+      }
+    },
+    "/api/v1/vietnam/history/{source}/{slug}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Watch progress removed."
+          },
+          "400": {
+            "description": "Source and slug are required."
+          },
+          "500": {
+            "description": "Could not remove watch progress."
+          }
+        },
+        "summary": "Delete Vietnam streaming watch progress for a title",
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "write"
+      }
+    },
     "/api/v1/vietnam/image/{id}": {
       "get": {
         "parameters": [

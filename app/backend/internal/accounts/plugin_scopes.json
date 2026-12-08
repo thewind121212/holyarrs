@@ -433,6 +433,7 @@
     "DELETE /api/v1/users/{id}",
     "DELETE /api/v1/users/{id}/media-link/{kind}",
     "DELETE /api/v1/users/{id}/sessions/{sid}",
+    "DELETE /api/v1/vietnam/history/{source}/{slug}",
     "DELETE /lidarr/",
     "DELETE /radarr/",
     "DELETE /sonarr/",
@@ -539,6 +540,7 @@
     "GET /api/v1/users/{id}/avatar",
     "GET /api/v1/users/{id}/sessions",
     "GET /api/v1/vietnam/catalog",
+    "GET /api/v1/vietnam/history",
     "GET /api/v1/vietnam/image/{id}",
     "GET /api/v1/vietnam/stream/{id}/manifest.m3u8",
     "GET /api/v1/vietnam/stream/{id}/seg/{n}",
@@ -771,6 +773,7 @@
     "PUT /api/v1/users/new-people",
     "PUT /api/v1/users/{id}",
     "PUT /api/v1/users/{id}/media-link",
+    "PUT /api/v1/vietnam/history",
     "PUT /lidarr/",
     "PUT /radarr/",
     "PUT /sonarr/"

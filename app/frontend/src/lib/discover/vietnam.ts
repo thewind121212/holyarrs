@@ -137,6 +137,116 @@ export function startVietnamStream(body: { source: string; slug: string; server:
 	return api.post<VietnamStreamSession>('/vietnam/stream', body);
 }
 
+interface VietnamHistoryWire {
+	source: string;
+	slug: string;
+	name: string;
+	kind: string;
+	tmdb_id?: string;
+	year?: number;
+	poster?: string;
+	server_idx: number;
+	episode_idx: number;
+	episode_name: string;
+	time: number;
+	duration: number;
+	updated_at: number;
+}
+
+function fromHistoryWire(w: VietnamHistoryWire): VietnamHistoryItem {
+	return {
+		source: w.source,
+		slug: w.slug,
+		name: w.name,
+		kind: w.kind || 'movie',
+		tmdb_id: w.tmdb_id || undefined,
+		year: w.year || undefined,
+		poster: w.poster || undefined,
+		serverIdx: w.server_idx || 0,
+		episodeIdx: w.episode_idx || 0,
+		episodeName: w.episode_name || '',
+		time: w.time || 0,
+		duration: w.duration || 0,
+		updatedAt: w.updated_at || 0
+	};
+}
+
+function toHistoryWire(item: VietnamHistoryItem): VietnamHistoryWire {
+	return {
+		source: item.source,
+		slug: item.slug,
+		name: item.name,
+		kind: item.kind || 'movie',
+		tmdb_id: item.tmdb_id,
+		year: item.year,
+		poster: item.poster,
+		server_idx: item.serverIdx,
+		episode_idx: item.episodeIdx,
+		episode_name: item.episodeName,
+		time: item.time,
+		duration: item.duration,
+		updated_at: item.updatedAt
+	};
+}
+
+export async function fetchVietnamHistory(
+	filter?: { source: string; slug: string },
+	signal?: AbortSignal
+): Promise<VietnamHistoryItem[]> {
+	const qs = new URLSearchParams();
+	if (filter?.source && filter?.slug) {
+		qs.set('source', filter.source);
+		qs.set('slug', filter.slug);
+	}
+	const path = qs.toString() ? `/vietnam/history?${qs.toString()}` : '/vietnam/history';
+	const res = await api.get<{ items?: VietnamHistoryWire[] }>(path, signal);
+	const remote = (res.items ?? []).map(fromHistoryWire);
+	if (filter?.source && filter?.slug) {
+		return remote;
+	}
+	const local = readVietnamHistory();
+	const byKey = new Map<string, VietnamHistoryItem>();
+	for (const it of [...remote, ...local]) {
+		const key = `${it.source}:${it.slug}`;
+		const prev = byKey.get(key);
+		if (!prev || it.updatedAt > prev.updatedAt) {
+			byKey.set(key, it);
+		}
+	}
+	const merged = Array.from(byKey.values())
+		.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+		.slice(0, HISTORY_MAX);
+	try {
+		localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+	} catch {
+		// Ignore private browsing storage refusals.
+	}
+	return merged;
+}
+
+export function syncVietnamHistory(item: VietnamHistoryItem, keepalive = false): VietnamHistoryItem[] {
+	const next = saveVietnamHistory(item);
+	const payload = JSON.stringify(toHistoryWire(item));
+	if (keepalive && typeof fetch !== 'undefined') {
+		void fetch(to('/api/v1/vietnam/history'), {
+			method: 'PUT',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json' },
+			body: payload,
+			keepalive: true
+		}).catch(() => {});
+	} else {
+		void api.put('/vietnam/history', toHistoryWire(item)).catch(() => {});
+	}
+	return next;
+}
+
+export function deleteVietnamHistoryRemote(source: string, slug: string): VietnamHistoryItem[] {
+	const next = removeVietnamHistory(source, slug);
+	void api.del(`/vietnam/history/${encodeURIComponent(source)}/${encodeURIComponent(slug)}`).catch(() => {});
+	return next;
+}
+
 export function readVietnamHistory(): VietnamHistoryItem[] {
 	try {
 		const raw = localStorage.getItem(HISTORY_KEY);

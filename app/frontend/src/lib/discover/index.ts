@@ -188,13 +188,16 @@ export type { CalendarAnswer } from './calendar-scroll.svelte.ts';
 export { createPersonArt } from './person-art.svelte.ts';
 export { rowStatLines, type RowStat } from './row-stats.ts';
 export {
+	deleteVietnamHistoryRemote,
 	fetchVietnamCatalog,
 	fetchVietnamDetail,
+	fetchVietnamHistory,
 	formatVietnamTime,
 	readVietnamHistory,
 	removeVietnamHistory,
 	saveVietnamHistory,
 	startVietnamStream,
+	syncVietnamHistory,
 	vietnamAssetUrl,
 	vietnamTitleHref,
 	vietnamToExploreCard,

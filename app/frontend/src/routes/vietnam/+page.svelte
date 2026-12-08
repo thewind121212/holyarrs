@@ -7,10 +7,11 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import {
+		deleteVietnamHistoryRemote,
 		fetchVietnamCatalog,
 		fetchVietnamDetail,
+		fetchVietnamHistory,
 		readVietnamHistory,
-		removeVietnamHistory,
 		vietnamToExploreCard,
 		vietnamWatchHref,
 		VietnamContinue,
@@ -185,6 +186,11 @@
 
 	onMount(() => {
 		history = readVietnamHistory();
+		void fetchVietnamHistory()
+			.then((synced) => {
+				history = synced;
+			})
+			.catch(() => {});
 		void loadCatalog();
 		return () => catalogAbort?.abort();
 	});
@@ -263,7 +269,7 @@
 		<VietnamContinue
 			items={history}
 			onresume={(it) => resumeHistoryItem(it)}
-			onremove={(it) => (history = removeVietnamHistory(it.source, it.slug))}
+			onremove={(it) => (history = deleteVietnamHistoryRemote(it.source, it.slug))}
 		/>
 	{/if}
 
