@@ -902,5 +902,7 @@
 	"discover.vietnam.startOver": "Start over",
 	"discover.vietnam.upNext": "Up next",
 	"discover.vietnam.upNextIn": "Up next in {sec}s",
-	"discover.vietnam.playNow": "Play now"
+	"discover.vietnam.playNow": "Play now",
+	"discover.vietnam.catClassics": "Classics (< 2010)",
+	"discover.vietnam.catClassics2000": "Before 2000"
 }

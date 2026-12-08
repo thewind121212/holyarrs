@@ -379,7 +379,7 @@ func normalizeVNCategory(c string) string {
 	switch strings.ToLower(strings.TrimSpace(c)) {
 	case "theater", "cinema", "movies":
 		return "movies"
-	case "shows", "latest", "all":
+	case "shows", "latest", "all", "classics", "classics2000":
 		return strings.ToLower(strings.TrimSpace(c))
 	default:
 		return "movies"
@@ -454,6 +454,9 @@ func (s *VietnamService) fetchKKPhimCatalog(ctx context.Context, category, query
 	case "shows":
 		u := fmt.Sprintf("%s/v1/api/danh-sach/phim-bo?country=viet-nam&sort_field=year&sort_type=desc&page=%d&limit=24%s", base, page, yearParam)
 		return s.parseKKV1Catalog(ctx, u, "shows", "", page)
+	case "classics", "classics2000":
+		u := fmt.Sprintf("%s/v1/api/quoc-gia/viet-nam?sort_field=year&sort_type=asc&page=%d&limit=24%s", base, page, yearParam)
+		return s.parseKKV1Catalog(ctx, u, category, "", page)
 	case "latest":
 		u := fmt.Sprintf("%s/danh-sach/phim-moi-cap-nhat?page=%d", base, page)
 		return s.parseKKLatestCatalog(ctx, u, page)

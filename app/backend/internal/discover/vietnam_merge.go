@@ -99,6 +99,21 @@ func (s *VietnamService) getMergedPool(ctx context.Context, category string, yea
 				job{priority: 3, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "movies", "", year, pg) }},
 			)
 		}
+	} else if category == "classics" || category == "classics2000" {
+		// KKPhim oldest-first pages 1..4 cover Vietnamese classics from 1959 through 2009.
+		for p := 1; p <= 4; p++ {
+			pg := p
+			jobs = append(jobs,
+				job{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, category, "", year, pg) }},
+			)
+		}
+		for p := 1; p <= 2; p++ {
+			pg := p
+			jobs = append(jobs,
+				job{priority: 1, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, "all", "", year, pg) }},
+				job{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "all", "", year, pg) }},
+			)
+		}
 	} else {
 		for p := 1; p <= vietnamPoolPages; p++ {
 			pg := p
@@ -139,6 +154,20 @@ func (s *VietnamService) getMergedPool(ctx context.Context, category string, yea
 	})
 	if okCount == 0 {
 		return vnMergedPool{}, firstErr
+	}
+	if maxYear := vnClassicCutoff(category); maxYear > 0 {
+		filtered := make([]VietnamItem, 0, len(items))
+		for _, it := range items {
+			if it.Year > 0 && it.Year < maxYear {
+				filtered = append(filtered, it)
+			}
+		}
+		items = filtered
+		totalItems = len(items)
+		maxPages = (len(items) + vietnamPageSize - 1) / vietnamPageSize
+		if maxPages < 1 {
+			maxPages = 1
+		}
 	}
 
 	pool := vnMergedPool{
@@ -426,6 +455,17 @@ func vnLabelServer(name, sourceLabel string) string {
 		return name
 	}
 	return name + " · " + sourceLabel
+}
+
+func vnClassicCutoff(category string) int {
+	switch category {
+	case "classics":
+		return 2010
+	case "classics2000":
+		return 2000
+	default:
+		return 0
+	}
 }
 
 func vnNormTitleKey(name string, year int) string {

@@ -56,9 +56,13 @@
 	const categories: { id: VietnamCategory; key: string }[] = [
 		{ id: 'movies', key: 'discover.vietnam.catMovies' },
 		{ id: 'shows', key: 'discover.vietnam.catShows' },
+		{ id: 'classics', key: 'discover.vietnam.catClassics' },
+		{ id: 'classics2000', key: 'discover.vietnam.catClassics2000' },
 		{ id: 'all', key: 'discover.vietnam.catAll' },
 		{ id: 'latest', key: 'discover.vietnam.catLatest' }
 	];
+
+	const isClassicTab = $derived(category === 'classics' || category === 'classics2000');
 
 	const years = [0, 2026, 2025, 2024, 2023];
 
@@ -80,6 +84,9 @@
 
 	function pickCategory(next: VietnamCategory) {
 		category = next;
+		if (next === 'classics' || next === 'classics2000') {
+			year = 0;
+		}
 		activeQuery = '';
 		searchInput = '';
 		pageNum = 1;
@@ -226,18 +233,20 @@
 				{/each}
 			</div>
 
-			<div class="vn-right-filters">
-				<select
-					class="vn-year-select"
-					aria-label={t('discover.vietnam.yearLabel')}
-					value={year}
-					onchange={(e) => pickYear(Number((e.currentTarget as HTMLSelectElement).value))}
-				>
-					{#each years as y (y)}
-						<option value={y}>{y === 0 ? t('discover.vietnam.allYears') : String(y)}</option>
-					{/each}
-				</select>
-			</div>
+			{#if !isClassicTab}
+				<div class="vn-right-filters">
+					<select
+						class="vn-year-select"
+						aria-label={t('discover.vietnam.yearLabel')}
+						value={year}
+						onchange={(e) => pickYear(Number((e.currentTarget as HTMLSelectElement).value))}
+					>
+						{#each years as y (y)}
+							<option value={y}>{y === 0 ? t('discover.vietnam.allYears') : String(y)}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
 		</div>
 	</div>
 

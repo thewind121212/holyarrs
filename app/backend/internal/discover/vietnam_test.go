@@ -475,3 +475,46 @@ func TestVietnamMergedSourcesAndMovies(t *testing.T) {
 		t.Fatalf("expected merged servers from KKPhim + VSMOV, got %+v", det.Servers)
 	}
 }
+
+func TestVietnamClassicsFilter(t *testing.T) {
+	var srvURL string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/api/quoc-gia/viet-nam" && r.URL.Query().Get("page") == "1" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": true,
+				"data": map[string]any{
+					"APP_DOMAIN_CDN_IMAGE": srvURL,
+					"items": []map[string]any{
+						{"slug": "chung-mot-dong-song", "name": "Chung Một Dòng Sông", "type": "single", "year": 1959},
+						{"slug": "chi-dau", "name": "Chị Dậu", "type": "single", "year": 1980},
+						{"slug": "ao-lua-ha-dong", "name": "Áo Lụa Hà Đông", "type": "single", "year": 2006},
+						{"slug": "tho-oi", "name": "Thỏ Ơi!!", "type": "single", "year": 2026},
+					},
+					"params": map[string]any{"pagination": map[string]any{"totalItems": 4, "totalItemsPerPage": 24, "currentPage": 1, "totalPages": 1}},
+				},
+			})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer fake.Close()
+	srvURL = fake.URL
+
+	vn := &VietnamService{client: fake.Client(), kkphimBase: fake.URL, nguoncBase: fake.URL, vsmovBase: fake.URL}
+
+	cat2010, err := vn.Catalog(t.Context(), "auto", "classics", "", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cat2010.Items) != 3 || cat2010.Items[0].Year != 2006 || cat2010.Items[2].Year != 1959 {
+		t.Fatalf("expected 3 classics < 2010 sorted desc, got %+v", cat2010.Items)
+	}
+
+	cat2000, err := vn.Catalog(t.Context(), "auto", "classics2000", "", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cat2000.Items) != 2 || cat2000.Items[0].Year != 1980 || cat2000.Items[1].Year != 1959 {
+		t.Fatalf("expected 2 classics < 2000 sorted desc, got %+v", cat2000.Items)
+	}
+}
