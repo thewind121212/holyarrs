@@ -816,7 +816,7 @@
 	"discover.titleLibrary.leftInDownloaderShort": "Đã tải xuống · để lại trong trình tải",
 	"discover.titleLibrary.onItsWayDownloader": "Đang tải xuống trong trình tải",
 	"discover.vietnam.title": "Phim Việt Nam",
-	"discover.vietnam.subtitle": "Xem và tải phim lẻ, phim bộ Việt Nam chất lượng HD.",
+	"discover.vietnam.subtitle": "Xem ngay phim lẻ, phim bộ Việt Nam HD hoặc thêm vào Thư viện HolyArrs.",
 	"discover.vietnam.searchPlaceholder": "Tìm phim Việt Nam...",
 	"discover.vietnam.search": "Tìm",
 	"discover.vietnam.clearSearch": "Xóa tìm kiếm",
@@ -832,7 +832,7 @@
 	"discover.vietnam.downloads": "Tải xuống",
 	"discover.vietnam.downloadsTitle": "Tải về máy chủ",
 	"discover.vietnam.noDownloads": "Chưa có lượt tải nào. Chọn một bộ phim để lưu vào thư mục Thư viện.",
-	"discover.vietnam.watch": "Xem HD",
+	"discover.vietnam.watch": "Xem ngay",
 	"discover.vietnam.saveServer": "Lưu về máy chủ",
 	"discover.vietnam.saving": "Đang bắt đầu...",
 	"discover.vietnam.downloadFile": "Tải tệp về máy",
@@ -874,5 +874,9 @@
 	"discover.vietnam.doneSelecting": "Xong",
 	"discover.vietnam.downloadAll": "Tải tất cả ({n})",
 	"discover.vietnam.saveSelected": "Lưu {n} tập đã chọn",
-	"discover.vietnam.batchSavedToast": "Đã đưa {n} tập của {name} vào hàng đợi tải"
+	"discover.vietnam.batchSavedToast": "Đã đưa {n} tập của {name} vào hàng đợi tải",
+	"discover.vietnam.addToLibrary": "Thêm vào Thư viện",
+	"discover.vietnam.requestTitle": "Yêu cầu phim",
+	"discover.vietnam.openTitlePage": "Trang chi tiết",
+	"discover.vietnam.searchInApp": "Tìm trong HolyArrs"
 }

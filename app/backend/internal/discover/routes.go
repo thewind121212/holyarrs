@@ -83,12 +83,8 @@ type Deps struct {
 	Strip StripBrowse
 	// AwardWinners are the titles of kind that won a major award.
 	AwardWinners func(ctx context.Context, kind string) (map[string]bool, bool)
-	// Vietnam serves the Vietnamese movie catalog, stream relay and downloads.
+	// Vietnam serves the Vietnamese catalog and same-origin HLS Watch Now relay.
 	Vietnam *VietnamService
-	// VietnamFolders lists writable movie and show Library folders.
-	VietnamFolders func(ctx context.Context) ([]VietnamFolder, error)
-	// VietnamOnDownloaded tells media servers when a Vietnam file finishes saving.
-	VietnamOnDownloaded func(dir, kind string)
 }
 
 // ServiceTopFetch reads one region's per-service top lists.

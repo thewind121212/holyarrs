@@ -10,8 +10,6 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/parts"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/discover"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/health"
-	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
-	"github.com/HolyArrs/holyarrs/app/backend/internal/mediaservers"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/metadata"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/music"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/shows"
@@ -84,22 +82,6 @@ func (a *handlers) newDiscover() *discover.Handlers {
 		Strip:        a.stripBrowse(),
 		AwardWinners: func(ctx context.Context, kind string) (map[string]bool, bool) {
 			return a.titles.AwardWinners(ctx, kind)
-		},
-		VietnamFolders: func(ctx context.Context) ([]discover.VietnamFolder, error) {
-			fs, err := mediafiles.WritableFolders(ctx, a.s.Store.Read())
-			if err != nil {
-				return nil, err
-			}
-			out := make([]discover.VietnamFolder, 0, len(fs))
-			for _, f := range fs {
-				out = append(out, discover.VietnamFolder{ID: f.ID, Path: f.Path, Kind: f.Kind, Label: f.Label})
-			}
-			return out, nil
-		},
-		VietnamOnDownloaded: func(dir, _ string) {
-			if a.s.Media != nil {
-				a.s.Media.Queue(context.Background(), dir, mediaservers.Created)
-			}
 		}}}
 }
 

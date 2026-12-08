@@ -1,5 +1,6 @@
 import { api } from '#lib/core/api.ts';
 import { to } from '#lib/core/paths.ts';
+import type { ExploreCard } from '#lib/ui/title-cards.ts';
 
 export type VietnamSource = 'auto' | 'kkphim' | 'nguonc';
 export type VietnamCategory = 'theater' | 'shows' | 'movies' | 'all' | 'latest';
@@ -10,6 +11,7 @@ export interface VietnamItem {
 	name: string;
 	origin_name: string;
 	kind: 'movie' | 'show' | string;
+	tmdb_id?: string;
 	year?: number;
 	quality?: string;
 	language?: string;
@@ -56,43 +58,6 @@ export interface VietnamStreamSession {
 	title: string;
 	episode: string;
 	manifest_url: string;
-	download_url: string;
-	filename: string;
-}
-
-export interface VietnamFolder {
-	id: number;
-	path: string;
-	kind: string;
-	label: string;
-}
-
-export interface VietnamDownload {
-	id: string;
-	source: string;
-	slug: string;
-	title: string;
-	episode: string;
-	folder_path: string;
-	file_path?: string;
-	status: 'queued' | 'downloading' | 'finished' | 'failed' | 'cancelled' | string;
-	percent: number;
-	segments_done: number;
-	segments_total: number;
-	bytes: number;
-	error?: string;
-	started_at: string;
-	finished_at?: string;
-}
-
-export interface VietnamDownloadsAnswer {
-	downloads: VietnamDownload[];
-	folders: VietnamFolder[];
-}
-
-export interface VietnamBatchAnswer {
-	downloads: VietnamDownload[];
-	count: number;
 }
 
 export interface VietnamHistoryItem {
@@ -100,6 +65,7 @@ export interface VietnamHistoryItem {
 	slug: string;
 	name: string;
 	kind: string;
+	tmdb_id?: string;
 	year?: number;
 	poster?: string;
 	serverIdx: number;
@@ -116,6 +82,29 @@ const HISTORY_MAX = 16;
 export function vietnamAssetUrl(path?: string): string {
 	if (!path) return '';
 	return to(path);
+}
+
+export function vietnamToExploreCard(item: Pick<VietnamItem, 'tmdb_id' | 'kind' | 'name' | 'year' | 'poster'>): ExploreCard | null {
+	if (!item.tmdb_id) return null;
+	const kind = item.kind === 'show' ? 'show' : 'movie';
+	return {
+		key: `${kind}:tmdb:${item.tmdb_id}`,
+		kind,
+		name: item.name,
+		year: item.year,
+		image: item.poster ? vietnamAssetUrl(item.poster) : null,
+		ref: `tmdb:${item.tmdb_id}`,
+		badges: []
+	};
+}
+
+export function vietnamTitleHref(item: Pick<VietnamItem, 'tmdb_id' | 'kind' | 'name' | 'origin_name'>): string {
+	if (item.tmdb_id) {
+		const kind = item.kind === 'show' ? 'show' : 'movie';
+		return to(`/title/${kind}/${encodeURIComponent(item.tmdb_id)}`);
+	}
+	const q = (item.origin_name || item.name || '').trim();
+	return to(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
 }
 
 export function fetchVietnamCatalog(
@@ -137,35 +126,6 @@ export function fetchVietnamDetail(source: string, slug: string, signal?: AbortS
 
 export function startVietnamStream(body: { source: string; slug: string; server: number; episode: number }): Promise<VietnamStreamSession> {
 	return api.post<VietnamStreamSession>('/vietnam/stream', body);
-}
-
-export function fetchVietnamDownloads(signal?: AbortSignal): Promise<VietnamDownloadsAnswer> {
-	return api.get<VietnamDownloadsAnswer>('/vietnam/downloads', signal);
-}
-
-export function startVietnamDownload(body: {
-	source: string;
-	slug: string;
-	server: number;
-	episode: number;
-	folder_id?: number;
-}): Promise<VietnamDownload> {
-	return api.post<VietnamDownload>('/vietnam/downloads', body);
-}
-
-export function startVietnamBatchDownload(body: {
-	source: string;
-	slug: string;
-	server: number;
-	episodes?: number[];
-	all?: boolean;
-	folder_id?: number;
-}): Promise<VietnamBatchAnswer> {
-	return api.post<VietnamBatchAnswer>('/vietnam/downloads/batch', body);
-}
-
-export function deleteVietnamDownload(id: string): Promise<void> {
-	return api.del(`/vietnam/downloads/${encodeURIComponent(id)}`);
 }
 
 export function readVietnamHistory(): VietnamHistoryItem[] {
@@ -212,16 +172,4 @@ export function formatVietnamTime(sec: number): string {
 	const s = total % 60;
 	if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 	return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-export function formatVietnamBytes(bytes: number): string {
-	if (!bytes || bytes <= 0) return '0 B';
-	const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-	let idx = 0;
-	let val = bytes;
-	while (val >= 1024 && idx < units.length - 1) {
-		val /= 1024;
-		idx++;
-	}
-	return `${val >= 10 || idx === 0 ? Math.round(val) : val.toFixed(1)} ${units[idx]}`;
 }

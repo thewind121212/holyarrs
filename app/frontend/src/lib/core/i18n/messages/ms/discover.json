@@ -874,5 +874,9 @@
 	"discover.vietnam.doneSelecting": "Done",
 	"discover.vietnam.downloadAll": "Download all ({n})",
 	"discover.vietnam.saveSelected": "Save {n} selected",
-	"discover.vietnam.batchSavedToast": "Queued {n} episodes of {name} to server"
+	"discover.vietnam.batchSavedToast": "Queued {n} episodes of {name} to server",
+	"discover.vietnam.addToLibrary": "Add to Library",
+	"discover.vietnam.requestTitle": "Request",
+	"discover.vietnam.openTitlePage": "Title page",
+	"discover.vietnam.searchInApp": "Search in HolyArrs"
 }

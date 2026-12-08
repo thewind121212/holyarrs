@@ -45,7 +45,6 @@ DELETE /api/v1/users/invites/{id} auth=users scope=admin assurance=false part=co
 DELETE /api/v1/users/{id} auth=users scope=admin assurance=true part=core
 DELETE /api/v1/users/{id}/media-link/{kind} auth=owner scope=admin assurance=true part=core
 DELETE /api/v1/users/{id}/sessions/{sid} auth=users scope=admin assurance=false part=core
-DELETE /api/v1/vietnam/downloads/{id} auth=manage_library scope=write assurance=false part=media
 DELETE /blocklist/bulk auth=unlisted scope=admin assurance=false part=-
 DELETE /blocklist/{id} auth=unlisted scope=admin assurance=false part=-
 DELETE /customformat/{id} auth=unlisted scope=admin assurance=false part=-
@@ -339,9 +338,7 @@ GET /api/v1/users/media-accounts auth=owner scope=admin assurance=false part=cor
 GET /api/v1/users/{id}/avatar auth=signed_in scope=read assurance=false part=core
 GET /api/v1/users/{id}/sessions auth=users scope=admin assurance=false part=core
 GET /api/v1/vietnam/catalog auth=signed_in scope=read assurance=false part=media
-GET /api/v1/vietnam/downloads auth=signed_in scope=read assurance=false part=media
 GET /api/v1/vietnam/image/{id} auth=signed_in scope=read assurance=false part=media
-GET /api/v1/vietnam/stream/{id}/download auth=signed_in scope=read assurance=false part=media
 GET /api/v1/vietnam/stream/{id}/manifest.m3u8 auth=signed_in scope=read assurance=false part=media
 GET /api/v1/vietnam/stream/{id}/seg/{n} auth=signed_in scope=read assurance=false part=media
 GET /api/v1/vietnam/title/{source}/{slug} auth=signed_in scope=read assurance=false part=media
@@ -681,8 +678,6 @@ POST /api/v1/users/{id}/password auth=users scope=admin assurance=true part=core
 POST /api/v1/users/{id}/sessions/end-all auth=users scope=admin assurance=false part=core
 POST /api/v1/users/{id}/sso/unlink auth=owner scope=admin assurance=true part=core
 POST /api/v1/users/{id}/two-factor/reset auth=users scope=admin assurance=true part=core
-POST /api/v1/vietnam/downloads auth=manage_library scope=write assurance=false part=media
-POST /api/v1/vietnam/downloads/batch auth=manage_library scope=write assurance=false part=media
 POST /api/v1/vietnam/stream auth=signed_in scope=write assurance=false part=media
 POST /command auth=unlisted scope=admin assurance=false part=-
 POST /customformat auth=unlisted scope=admin assurance=false part=-

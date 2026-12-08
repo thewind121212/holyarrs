@@ -158,7 +158,6 @@ albums_failed
 albums_removed
 alert
 aliases
-all
 all_time_down
 all_time_up
 allow
@@ -1911,8 +1910,6 @@ seen
 seen_at
 seen_complete
 seerr
-segments_done
-segments_total
 selected
 selections
 sendUpdatesToClient

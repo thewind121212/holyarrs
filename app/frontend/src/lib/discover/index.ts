@@ -188,27 +188,20 @@ export type { CalendarAnswer } from './calendar-scroll.svelte.ts';
 export { createPersonArt } from './person-art.svelte.ts';
 export { rowStatLines, type RowStat } from './row-stats.ts';
 export {
-	deleteVietnamDownload,
 	fetchVietnamCatalog,
 	fetchVietnamDetail,
-	fetchVietnamDownloads,
-	formatVietnamBytes,
 	formatVietnamTime,
 	readVietnamHistory,
 	removeVietnamHistory,
 	saveVietnamHistory,
-	startVietnamBatchDownload,
-	startVietnamDownload,
 	startVietnamStream,
 	vietnamAssetUrl,
-	type VietnamBatchAnswer,
+	vietnamTitleHref,
+	vietnamToExploreCard,
 	type VietnamCatalog,
 	type VietnamCategory,
 	type VietnamDetail,
-	type VietnamDownload,
-	type VietnamDownloadsAnswer,
 	type VietnamEpisode,
-	type VietnamFolder,
 	type VietnamHistoryItem,
 	type VietnamItem,
 	type VietnamServer,
@@ -216,7 +209,6 @@ export {
 	type VietnamStreamSession
 } from './vietnam.ts';
 export { default as VietnamContinue } from './VietnamContinue.svelte';
-export { default as VietnamDownloads } from './VietnamDownloads.svelte';
 export { default as VietnamGrid } from './VietnamGrid.svelte';
 export { default as VietnamPlayer } from './VietnamPlayer.svelte';
 export { default as VietnamSheet } from './VietnamSheet.svelte';

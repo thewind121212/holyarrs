@@ -4,7 +4,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import { vietnamAssetUrl, type VietnamDetail, type VietnamFolder, type VietnamItem } from './vietnam.ts';
+	import { vietnamAssetUrl, vietnamTitleHref, type VietnamDetail, type VietnamItem } from './vietnam.ts';
 
 	let {
 		open = $bindable(false),
@@ -12,19 +12,12 @@
 		detail,
 		loading = false,
 		error = '',
-		folders = [],
-		canSaveServer = false,
+		nativeAction = null,
 		busyWatch = false,
-		busySave = false,
-		busyBatch = false,
-		busyFile = false,
 		serverIdx = $bindable(0),
 		episodeIdx = $bindable(0),
-		folderId = $bindable(0),
 		onwatch,
-		onsave,
-		onbatchsave,
-		ondownloadfile,
+		onnative,
 		onretry
 	}: {
 		open: boolean;
@@ -32,24 +25,14 @@
 		detail: VietnamDetail | null;
 		loading?: boolean;
 		error?: string;
-		folders?: VietnamFolder[];
-		canSaveServer?: boolean;
+		nativeAction?: 'add' | 'ask' | null;
 		busyWatch?: boolean;
-		busySave?: boolean;
-		busyBatch?: boolean;
-		busyFile?: boolean;
 		serverIdx: number;
 		episodeIdx: number;
-		folderId: number;
 		onwatch: () => void;
-		onsave: () => void;
-		onbatchsave?: (episodes: number[], all: boolean) => void;
-		ondownloadfile: () => void;
+		onnative?: () => void;
 		onretry: () => void;
 	} = $props();
-
-	let selectMode = $state(false);
-	let pickedEps = $state<number[]>([]);
 
 	const shown = $derived(detail ?? item);
 	const servers = $derived(detail?.servers ?? []);
@@ -57,22 +40,8 @@
 	const episodes = $derived(activeServer?.episodes ?? []);
 	const activeEp = $derived(episodes[episodeIdx] ?? episodes[0] ?? null);
 	const canStream = $derived(!!activeEp?.has_stream);
-	const streamableCount = $derived(episodes.filter((e) => e.has_stream).length);
-
-	$effect(() => {
-		void open;
-		void serverIdx;
-		selectMode = false;
-		pickedEps = [];
-	});
-
-	function togglePickEp(idx: number) {
-		if (pickedEps.includes(idx)) {
-			pickedEps = pickedEps.filter((x) => x !== idx);
-		} else {
-			pickedEps = [...pickedEps, idx].sort((a, b) => a - b);
-		}
-	}
+	const titleHref = $derived(shown ? vietnamTitleHref(shown) : '');
+	const hasTmdb = $derived(!!shown?.tmdb_id);
 </script>
 
 <Sheet bind:open title={shown?.name ?? t('discover.vietnam.title')} size="lg">
@@ -144,40 +113,15 @@
 				{/if}
 
 				<div class="vn-block">
-					<div class="vn-ep-head">
-						<span class="vn-label">{t('discover.vietnam.episodes')} ({episodes.length})</span>
-						{#if canSaveServer && folders.length > 0 && streamableCount > 1 && onbatchsave}
-							<div class="vn-ep-tools">
-								<button
-									type="button"
-									class="vn-mini-btn"
-									class:active={selectMode}
-									onclick={() => {
-										selectMode = !selectMode;
-										pickedEps = [];
-									}}
-								>
-									{selectMode ? t('discover.vietnam.doneSelecting') : t('discover.vietnam.selectEpisodes')}
-								</button>
-								<button
-									type="button"
-									class="vn-mini-btn"
-									disabled={busyBatch}
-									onclick={() => onbatchsave([], true)}
-								>
-									{t('discover.vietnam.downloadAll', { n: streamableCount })}
-								</button>
-							</div>
-						{/if}
-					</div>
+					<span class="vn-label">{t('discover.vietnam.episodes')} ({episodes.length})</span>
 					<div class="vn-eps">
 						{#each episodes as ep, i (ep.slug + i)}
 							<button
 								type="button"
 								class="vn-ep"
-								class:active={selectMode ? pickedEps.includes(i) : episodeIdx === i}
+								class:active={episodeIdx === i}
 								disabled={!ep.has_stream}
-								onclick={() => (selectMode ? togglePickEp(i) : (episodeIdx = i))}
+								onclick={() => (episodeIdx = i)}
 							>
 								{ep.name}
 							</button>
@@ -185,46 +129,41 @@
 					</div>
 				</div>
 
-				{#if canSaveServer}
-					<div class="vn-block">
-						<label class="vn-label" for="vn-folder-select">{t('discover.vietnam.folder')}</label>
-						{#if folders.length > 0}
-							<select id="vn-folder-select" class="vn-select" bind:value={folderId}>
-								{#each folders as f (f.id)}
-									<option value={f.id}>{f.label || f.path} ({f.path})</option>
-								{/each}
-							</select>
-						{:else}
-							<p class="vn-hint">{t('discover.vietnam.noFolder')}</p>
-						{/if}
-					</div>
-				{/if}
-
 				{#if !canStream}
 					<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
 				{/if}
 
 				<div class="vn-actions">
-					{#if selectMode && onbatchsave}
-						<Button variant="primary" icon="downloader" disabled={pickedEps.length === 0 || busyBatch} onclick={() => onbatchsave(pickedEps, false)}>
-							{busyBatch ? t('discover.vietnam.saving') : t('discover.vietnam.saveSelected', { n: pickedEps.length })}
+					<Button variant="primary" icon="play" disabled={!canStream || busyWatch} onclick={onwatch}>
+						{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
+					</Button>
+					{#if nativeAction && onnative}
+						<Button icon={nativeAction === 'add' ? 'plus' : 'wish'} onclick={onnative}>
+							{nativeAction === 'add' ? t('discover.vietnam.addToLibrary') : t('discover.vietnam.requestTitle')}
 						</Button>
-					{:else}
-						<Button variant="primary" icon="play" disabled={!canStream || busyWatch} onclick={onwatch}>
-							{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
-						</Button>
-						{#if canSaveServer && folders.length > 0}
-							<Button icon="downloader" disabled={!canStream || busySave} onclick={onsave}>
-								{busySave ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
-							</Button>
-						{/if}
-						<Button icon="download" disabled={!canStream || busyFile} onclick={ondownloadfile}>
-							{busyFile ? t('discover.vietnam.preparing') : t('discover.vietnam.downloadFile')}
-						</Button>
+					{/if}
+					{#if titleHref}
+						<a class="vn-link-btn" href={titleHref} onclick={() => (open = false)}>
+							<Icon name={hasTmdb ? 'info' : 'search'} size={16} />
+							<span>{hasTmdb ? t('discover.vietnam.openTitlePage') : t('discover.vietnam.searchInApp')}</span>
+						</a>
 					{/if}
 				</div>
 			{:else}
 				<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
+				<div class="vn-actions">
+					{#if nativeAction && onnative}
+						<Button variant="primary" icon={nativeAction === 'add' ? 'plus' : 'wish'} onclick={onnative}>
+							{nativeAction === 'add' ? t('discover.vietnam.addToLibrary') : t('discover.vietnam.requestTitle')}
+						</Button>
+					{/if}
+					{#if titleHref}
+						<a class="vn-link-btn" href={titleHref} onclick={() => (open = false)}>
+							<Icon name={hasTmdb ? 'info' : 'search'} size={16} />
+							<span>{hasTmdb ? t('discover.vietnam.openTitlePage') : t('discover.vietnam.searchInApp')}</span>
+						</a>
+					{/if}
+				</div>
 			{/if}
 		</div>
 	{/if}
@@ -318,38 +257,6 @@
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 	}
-	.vn-ep-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		flex-wrap: wrap;
-	}
-	.vn-ep-tools {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		flex-wrap: wrap;
-	}
-	.vn-mini-btn {
-		min-height: 32px;
-		padding: 4px 10px;
-		border-radius: 999px;
-		border: 1px solid var(--line-strong);
-		background: var(--surface-2);
-		color: var(--text);
-		font: 600 var(--text-xs)/1 var(--font-ui);
-		cursor: pointer;
-	}
-	.vn-mini-btn.active {
-		background: var(--accent-fill);
-		border-color: var(--accent-fill);
-		color: var(--text-on-red);
-	}
-	.vn-mini-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
 	.vn-pills {
 		display: flex;
 		flex-wrap: wrap;
@@ -385,21 +292,26 @@
 		overflow-y: auto;
 		padding-right: 2px;
 	}
-	.vn-select {
-		width: 100%;
-		min-height: 42px;
-		padding: 8px 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line-strong);
-		background: var(--surface-2);
-		color: var(--text);
-		font: 500 var(--text-sm)/1.3 var(--font-ui);
-	}
 	.vn-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
 		padding-top: 4px;
+	}
+	.vn-link-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 0 14px;
+		border-radius: var(--r-btn);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-decoration: none;
 	}
 	.vn-hint {
 		margin: 0;
@@ -437,7 +349,8 @@
 		.vn-actions {
 			flex-direction: column;
 		}
-		.vn-actions :global(button) {
+		.vn-actions :global(button),
+		.vn-link-btn {
 			width: 100%;
 			min-height: 44px;
 		}

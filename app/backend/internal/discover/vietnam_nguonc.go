@@ -38,6 +38,9 @@ func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query
 			Language       string          `json:"language"`
 			PosterURL      string          `json:"poster_url"`
 			ThumbURL       string          `json:"thumb_url"`
+			TMDB           struct {
+				ID json.RawMessage `json:"id"`
+			} `json:"tmdb"`
 		} `json:"items"`
 	}
 	if err := s.getJSON(ctx, u, &res); err != nil {
@@ -73,6 +76,7 @@ func (s *VietnamService) fetchNguonCCatalog(ctx context.Context, category, query
 			Name:           strings.TrimSpace(it.Name),
 			OriginName:     strings.TrimSpace(it.OriginalName),
 			Kind:           kind,
+			TMDBID:         vnFlexID(it.TMDB.ID),
 			Year:           y,
 			Quality:        strings.TrimSpace(it.Quality),
 			Language:       strings.TrimSpace(it.Language),
@@ -119,6 +123,9 @@ func (s *VietnamService) fetchNguonCDetail(ctx context.Context, slug string) (Vi
 			Casts          string          `json:"casts"`
 			PosterURL      string          `json:"poster_url"`
 			ThumbURL       string          `json:"thumb_url"`
+			TMDB           struct {
+				ID json.RawMessage `json:"id"`
+			} `json:"tmdb"`
 			Category       map[string]struct {
 				Group struct {
 					Name string `json:"name"`
@@ -198,6 +205,7 @@ func (s *VietnamService) fetchNguonCDetail(ctx context.Context, slug string) (Vi
 			Name:           strings.TrimSpace(m.Name),
 			OriginName:     strings.TrimSpace(m.OriginalName),
 			Kind:           kind,
+			TMDBID:         vnFlexID(m.TMDB.ID),
 			Year:           vnFlexYear(m.Year),
 			Quality:        strings.TrimSpace(m.Quality),
 			Language:       strings.TrimSpace(m.Language),

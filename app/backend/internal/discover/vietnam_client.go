@@ -45,18 +45,19 @@ var (
 
 // VietnamItem is one movie or TV show card shown on the Vietnam page.
 type VietnamItem struct {
-	Slug           string `json:"slug"`
-	Source         string `json:"source"`
-	Name           string `json:"name"`
-	OriginName     string `json:"origin_name"`
-	Kind           string `json:"kind"` // "movie" or "show"
-	Year           int    `json:"year,omitempty"`
-	Quality        string `json:"quality,omitempty"`
-	Language       string `json:"language,omitempty"`
-	EpisodeCurrent string `json:"episode_current,omitempty"`
-	Duration       string `json:"duration,omitempty"`
-	Poster         string `json:"poster,omitempty"`
-	Backdrop       string `json:"backdrop,omitempty"`
+	Slug           string  `json:"slug"`
+	Source         string  `json:"source"`
+	Name           string  `json:"name"`
+	OriginName     string  `json:"origin_name"`
+	Kind           string  `json:"kind"` // "movie" or "show"
+	TMDBID         string  `json:"tmdb_id,omitempty"`
+	Year           int     `json:"year,omitempty"`
+	Quality        string  `json:"quality,omitempty"`
+	Language       string  `json:"language,omitempty"`
+	EpisodeCurrent string  `json:"episode_current,omitempty"`
+	Duration       string  `json:"duration,omitempty"`
+	Poster         string  `json:"poster,omitempty"`
+	Backdrop       string  `json:"backdrop,omitempty"`
 	Rating         float64 `json:"rating,omitempty"`
 }
 
@@ -98,8 +99,8 @@ type VietnamDetail struct {
 	Servers     []VietnamServer `json:"servers"`
 }
 
-// VietnamService fetches Vietnamese catalogs, relays HLS streams, and runs
-// server-side HLS downloads. Zero value is ready after lazy init.
+// VietnamService fetches Vietnamese catalogs and relays same-origin HLS streams
+// for Watch Now. Zero value is ready after lazy init.
 type VietnamService struct {
 	mu           sync.Mutex
 	client       *http.Client
@@ -109,7 +110,6 @@ type VietnamService struct {
 	detailCache  map[string]vnCachedDetail
 	images       vnImageCache
 	relay        vnRelay
-	downloads    vnDownloadManager
 }
 
 type vnCachedCatalog struct {
@@ -447,6 +447,17 @@ func vnFlexYear(raw json.RawMessage) int {
 	return n
 }
 
+func vnFlexID(raw json.RawMessage) string {
+	s := strings.Trim(strings.TrimSpace(string(raw)), `"`)
+	if s == "" || s == "null" || s == "0" {
+		return ""
+	}
+	if _, err := strconv.Atoi(s); err != nil {
+		return ""
+	}
+	return s
+}
+
 func (s *VietnamService) fetchKKPhimCatalog(ctx context.Context, category, query string, year, page int) (VietnamCatalog, error) {
 	base := s.kkBase()
 	yearParam := ""
@@ -489,7 +500,8 @@ type kkV1Item struct {
 	EpisodeCurrent string          `json:"episode_current"`
 	Time           string          `json:"time"`
 	TMDB           struct {
-		VoteAverage float64 `json:"vote_average"`
+		ID          json.RawMessage `json:"id"`
+		VoteAverage float64         `json:"vote_average"`
 	} `json:"tmdb"`
 }
 
@@ -531,6 +543,7 @@ func (s *VietnamService) parseKKV1Catalog(ctx context.Context, rawURL, category,
 			Name:           strings.TrimSpace(it.Name),
 			OriginName:     strings.TrimSpace(it.OriginName),
 			Kind:           kkKind(it.Type, it.EpisodeCurrent),
+			TMDBID:         vnFlexID(it.TMDB.ID),
 			Year:           vnFlexYear(it.Year),
 			Quality:        strings.TrimSpace(it.Quality),
 			Language:       strings.TrimSpace(it.Lang),
@@ -592,6 +605,7 @@ func (s *VietnamService) parseKKLatestCatalog(ctx context.Context, rawURL string
 			Name:           strings.TrimSpace(it.Name),
 			OriginName:     strings.TrimSpace(it.OriginName),
 			Kind:           kkKind(it.Type, it.EpisodeCurrent),
+			TMDBID:         vnFlexID(it.TMDB.ID),
 			Year:           vnFlexYear(it.Year),
 			Quality:        strings.TrimSpace(it.Quality),
 			Language:       strings.TrimSpace(it.Lang),
@@ -647,7 +661,8 @@ func (s *VietnamService) fetchKKPhimDetail(ctx context.Context, slug string) (Vi
 				Name string `json:"name"`
 			} `json:"country"`
 			TMDB struct {
-				VoteAverage float64 `json:"vote_average"`
+				ID          json.RawMessage `json:"id"`
+				VoteAverage float64         `json:"vote_average"`
 			} `json:"tmdb"`
 		} `json:"movie"`
 		Episodes []struct {
@@ -712,6 +727,7 @@ func (s *VietnamService) fetchKKPhimDetail(ctx context.Context, slug string) (Vi
 			Name:           strings.TrimSpace(m.Name),
 			OriginName:     strings.TrimSpace(m.OriginName),
 			Kind:           kkKind(m.Type, m.EpisodeCurrent),
+			TMDBID:         vnFlexID(m.TMDB.ID),
 			Year:           vnFlexYear(m.Year),
 			Quality:        strings.TrimSpace(m.Quality),
 			Language:       strings.TrimSpace(m.Lang),

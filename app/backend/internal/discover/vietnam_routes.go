@@ -11,8 +11,7 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/webserver"
 )
 
-// vietnamRoutes registers the Vietnam catalog, streaming relay, and download
-// routes on the shared API mux.
+// vietnamRoutes registers the Vietnam catalog and Watch Now HLS relay routes.
 func (h *Handlers) vietnamRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/vietnam/catalog", h.vietnamCatalog)
 	m.HandleFunc("GET /api/v1/vietnam/title/{source}/{slug}", h.vietnamTitle)
@@ -20,11 +19,6 @@ func (h *Handlers) vietnamRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/vietnam/stream", h.vietnamStartStream)
 	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/manifest.m3u8", h.vietnamStreamManifest)
 	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/seg/{n}", h.vietnamStreamSegment)
-	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/download", h.vietnamStreamDownload)
-	m.HandleFunc("GET /api/v1/vietnam/downloads", h.vietnamListDownloads)
-	m.HandleFunc("POST /api/v1/vietnam/downloads", h.vietnamStartDownload)
-	m.HandleFunc("POST /api/v1/vietnam/downloads/batch", h.vietnamStartBatchDownload)
-	m.HandleFunc("DELETE /api/v1/vietnam/downloads/{id}", h.vietnamDeleteDownload)
 }
 
 func (h *Handlers) vietnam() *VietnamService {
@@ -127,8 +121,6 @@ func (h *Handlers) vietnamStartStream(w http.ResponseWriter, r *http.Request) {
 		"title":        det.Name,
 		"episode":      ep.Name,
 		"manifest_url": "/api/v1/vietnam/stream/" + id + "/manifest.m3u8",
-		"download_url": "/api/v1/vietnam/stream/" + id + "/download",
-		"filename":     vnFilename(det.Name, det.Year, ep.Name),
 	})
 }
 
@@ -218,184 +210,6 @@ func (h *Handlers) writeRewrittenPlaylist(w http.ResponseWriter, st *vnRelayStre
 	_, _ = w.Write(rewritten)
 }
 
-func (h *Handlers) vietnamStreamDownload(w http.ResponseWriter, r *http.Request) {
-	st, ok := h.vietnam().relay.lookup(r.PathValue("id"), h.vietnamUserID(r))
-	if !ok {
-		webserver.Fail(w, http.StatusNotFound, "Download link expired. Open the title again.")
-		return
-	}
-	segs, err := h.vietnam().resolveSegments(r.Context(), st.manifest)
-	if err != nil {
-		webserver.Fail(w, http.StatusBadGateway, "Could not prepare video download.")
-		return
-	}
-	name := vnFilename(st.title, st.year, st.episode)
-	w.Header().Set("Content-Type", "video/mp2t")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, strings.ReplaceAll(name, `"`, "")))
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	flusher, _ := w.(http.Flusher)
-	for _, segURL := range segs {
-		if r.Context().Err() != nil {
-			return
-		}
-		data, err := h.vietnam().fetchSegmentWithRetry(r.Context(), segURL)
-		if err != nil {
-			return
-		}
-		if _, err := w.Write(data); err != nil {
-			return
-		}
-		if flusher != nil {
-			flusher.Flush()
-		}
-	}
-}
-
-func (h *Handlers) vietnamListDownloads(w http.ResponseWriter, r *http.Request) {
-	folders := []VietnamFolder{}
-	if h.VietnamFolders != nil {
-		if fs, err := h.VietnamFolders(r.Context()); err == nil && fs != nil {
-			folders = fs
-		}
-	}
-	webserver.WriteJSON(w, http.StatusOK, map[string]any{
-		"downloads": h.vietnam().downloads.list(),
-		"folders":   folders,
-	})
-}
-
-type vnDownloadReq struct {
-	Source   string `json:"source"`
-	Slug     string `json:"slug"`
-	Server   int    `json:"server"`
-	Episode  int    `json:"episode"`
-	FolderID int64  `json:"folder_id"`
-}
-
-func (h *Handlers) vietnamStartDownload(w http.ResponseWriter, r *http.Request) {
-	var body vnDownloadReq
-	if !decodeVNJSON(w, r, &body) {
-		return
-	}
-	det, ep, ok := h.resolveVietnamEpisode(w, r, body.Source, body.Slug, body.Server, body.Episode)
-	if !ok {
-		return
-	}
-	var folders []VietnamFolder
-	if h.VietnamFolders != nil {
-		var err error
-		folders, err = h.VietnamFolders(r.Context())
-		if err != nil {
-			webserver.Internal(w, "api", err)
-			return
-		}
-	}
-	chosen, ok := pickVietnamFolder(folders, body.FolderID, det.Kind)
-	if !ok {
-		webserver.Fail(w, http.StatusBadRequest, "Add a writable Movies or TV shows Library folder in Settings first.")
-		return
-	}
-	job, err := h.vietnam().startServerDownload(chosen, det, ep, h.vietnamNotify)
-	if err != nil {
-		webserver.Fail(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	webserver.WriteJSON(w, http.StatusAccepted, job)
-}
-
-type vnBatchDownloadReq struct {
-	Source   string `json:"source"`
-	Slug     string `json:"slug"`
-	Server   int    `json:"server"`
-	Episodes []int  `json:"episodes"`
-	All      bool   `json:"all"`
-	FolderID int64  `json:"folder_id"`
-}
-
-func (h *Handlers) vietnamStartBatchDownload(w http.ResponseWriter, r *http.Request) {
-	var body vnBatchDownloadReq
-	if !decodeVNJSON(w, r, &body) {
-		return
-	}
-	det, err := h.vietnam().Detail(r.Context(), body.Source, body.Slug)
-	if err != nil {
-		webserver.Fail(w, http.StatusBadGateway, "Could not load movie details.")
-		return
-	}
-	if body.Server < 0 || body.Server >= len(det.Servers) {
-		webserver.Fail(w, http.StatusBadRequest, "Invalid server selection.")
-		return
-	}
-	allEps := det.Servers[body.Server].Episodes
-	var picked []VietnamEpisode
-	if body.All {
-		for _, ep := range allEps {
-			if ep.HasStream && ep.m3u8URL != "" {
-				picked = append(picked, ep)
-			}
-		}
-	} else {
-		seen := map[int]bool{}
-		for _, idx := range body.Episodes {
-			if idx < 0 || idx >= len(allEps) || seen[idx] {
-				continue
-			}
-			seen[idx] = true
-			if allEps[idx].HasStream && allEps[idx].m3u8URL != "" {
-				picked = append(picked, allEps[idx])
-			}
-		}
-	}
-	if len(picked) == 0 {
-		webserver.Fail(w, http.StatusUnprocessableEntity, "No direct HD stream is available for the selected episodes.")
-		return
-	}
-	var folders []VietnamFolder
-	if h.VietnamFolders != nil {
-		folders, err = h.VietnamFolders(r.Context())
-		if err != nil {
-			webserver.Internal(w, "api", err)
-			return
-		}
-	}
-	chosen, ok := pickVietnamFolder(folders, body.FolderID, det.Kind)
-	if !ok {
-		webserver.Fail(w, http.StatusBadRequest, "Add a writable Movies or TV shows Library folder in Settings first.")
-		return
-	}
-	started := make([]VietnamDownload, 0, len(picked))
-	for _, ep := range picked {
-		job, err := h.vietnam().startServerDownload(chosen, det, ep, h.vietnamNotify)
-		if err == nil {
-			started = append(started, job)
-		}
-	}
-	if len(started) == 0 {
-		webserver.Fail(w, http.StatusUnprocessableEntity, "Could not start downloads for the selected episodes.")
-		return
-	}
-	webserver.WriteJSON(w, http.StatusAccepted, map[string]any{
-		"downloads": started,
-		"count":     len(started),
-	})
-}
-
-func (h *Handlers) vietnamNotify(dir, kind string) {
-	if h.VietnamOnDownloaded == nil {
-		return
-	}
-	h.VietnamOnDownloaded(dir, kind)
-}
-
-func (h *Handlers) vietnamDeleteDownload(w http.ResponseWriter, r *http.Request) {
-	if !h.vietnam().downloads.cancelOrRemove(r.PathValue("id")) {
-		webserver.Fail(w, http.StatusNotFound, "Download not found.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (h *Handlers) resolveVietnamEpisode(w http.ResponseWriter, r *http.Request, source, slug string, serverIdx, epIdx int) (VietnamDetail, VietnamEpisode, bool) {
 	det, err := h.vietnam().Detail(r.Context(), source, slug)
 	if err != nil {
@@ -412,24 +226,4 @@ func (h *Handlers) resolveVietnamEpisode(w http.ResponseWriter, r *http.Request,
 		return VietnamDetail{}, VietnamEpisode{}, false
 	}
 	return det, eps[epIdx], true
-}
-
-func pickVietnamFolder(folders []VietnamFolder, wantID int64, kind string) (VietnamFolder, bool) {
-	if len(folders) == 0 {
-		return VietnamFolder{}, false
-	}
-	if wantID > 0 {
-		for _, f := range folders {
-			if f.ID == wantID {
-				return f, true
-			}
-		}
-		return VietnamFolder{}, false
-	}
-	for _, f := range folders {
-		if f.Kind == kind {
-			return f, true
-		}
-	}
-	return folders[0], true
 }

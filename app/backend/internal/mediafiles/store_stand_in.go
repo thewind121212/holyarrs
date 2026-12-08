@@ -61,8 +61,3 @@ func SlotStandIn(ctx context.Context, q database.Querier, slotID int64) bool {
 		JOIN library_folders lf ON lf.id = v.library_folder_id WHERE s.id = ? AND lf.stand_in = 1`, slotID).Scan(&n)
 	return n > 0
 }
-
-// WritableFolders lists real, writable movie and show Library folders.
-func WritableFolders(ctx context.Context, q database.Lister) ([]LibraryFolder, error) {
-	return database.Select[LibraryFolder](ctx, q, "library_folders", "stand_in = 0 AND look_only = 0 AND kind IN ('movie', 'show') ORDER BY kind, id")
-}

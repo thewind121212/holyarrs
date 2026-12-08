@@ -12,11 +12,8 @@
 		startTime = 0,
 		hasPrev = false,
 		hasNext = false,
-		canSaveServer = false,
-		saving = false,
 		switching = false,
 		onclose,
-		onsave,
 		onprev,
 		onnext,
 		onprogress
@@ -25,11 +22,8 @@
 		startTime?: number;
 		hasPrev?: boolean;
 		hasNext?: boolean;
-		canSaveServer?: boolean;
-		saving?: boolean;
 		switching?: boolean;
 		onclose: () => void;
-		onsave?: () => void;
 		onprev?: () => void;
 		onnext?: () => void;
 		onprogress?: (time: number, duration: number) => void;
@@ -143,29 +137,16 @@
 				{/if}
 			</div>
 
-			<footer class="vn-player-foot">
-				{#if hasPrev || hasNext}
-					<div class="vn-ep-nav">
-						<Button size="sm" icon="chevronLeft" disabled={!hasPrev || switching} onclick={() => onprev?.()}>
-							{t('discover.vietnam.prevEp')}
-						</Button>
-						<Button size="sm" icon="chevronRight" disabled={!hasNext || switching} onclick={() => onnext?.()}>
-							{t('discover.vietnam.nextEp')}
-						</Button>
-					</div>
-				{/if}
-				<div class="vn-foot-actions">
-					{#if canSaveServer && onsave}
-						<Button variant="primary" icon="downloader" disabled={saving} onclick={onsave}>
-							{saving ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
-						</Button>
-					{/if}
-					<a class="vn-dl-link" href={vietnamAssetUrl(session.download_url)} download={session.filename}>
-						<Icon name="download" size={16} />
-						<span>{t('discover.vietnam.downloadFile')}</span>
-					</a>
-				</div>
-			</footer>
+			{#if hasPrev || hasNext}
+				<footer class="vn-player-foot">
+					<Button size="sm" icon="chevronLeft" disabled={!hasPrev || switching} onclick={() => onprev?.()}>
+						{t('discover.vietnam.prevEp')}
+					</Button>
+					<Button size="sm" icon="chevronRight" disabled={!hasNext || switching} onclick={() => onnext?.()}>
+						{t('discover.vietnam.nextEp')}
+					</Button>
+				</footer>
+			{/if}
 		</div>
 	{/if}
 </dialog>
@@ -236,7 +217,7 @@
 	.vn-video {
 		width: 100%;
 		height: 100%;
-		max-height: 70dvh;
+		max-height: 75dvh;
 		background: #000;
 	}
 	.vn-play-err {
@@ -254,40 +235,11 @@
 	}
 	.vn-player-foot {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px;
 		padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
 		border-top: 1px solid var(--line);
-	}
-	.vn-ep-nav,
-	.vn-foot-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-	}
-	.vn-foot-actions {
-		margin-left: auto;
-	}
-	.vn-dl-link {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		min-height: 40px;
-		padding: 0 14px;
-		border-radius: var(--r-btn);
-		border: 1px solid var(--line-strong);
-		background: var(--surface-2);
-		color: var(--text);
-		font-size: var(--text-sm);
-		font-weight: 600;
-		text-decoration: none;
-	}
-	.vn-dl-link:hover {
-		background: var(--surface-3, var(--surface-2));
 	}
 	@media (max-width: 767px) {
 		.vn-player-dialog {
@@ -299,18 +251,7 @@
 		.vn-player-shell {
 			max-height: 100dvh;
 		}
-		.vn-player-foot {
-			flex-direction: column;
-			align-items: stretch;
-		}
-		.vn-ep-nav,
-		.vn-foot-actions {
-			width: 100%;
-			margin-left: 0;
-		}
-		.vn-ep-nav :global(button),
-		.vn-foot-actions :global(button),
-		.vn-dl-link {
+		.vn-player-foot :global(button) {
 			flex: 1;
 			min-height: 44px;
 		}

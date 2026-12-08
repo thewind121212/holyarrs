@@ -296,7 +296,6 @@ func init() {
 		"GET /api/v1/turned-down", "GET /api/v1/users/{id}/avatar", "GET /api/v1/schedules", "GET /api/v1/app/update",
 		"GET /api/v1/vietnam/catalog", "GET /api/v1/vietnam/title/{source}/{slug}", "GET /api/v1/vietnam/image/{id}",
 		"GET /api/v1/vietnam/stream/{id}/manifest.m3u8", "GET /api/v1/vietnam/stream/{id}/seg/{n}",
-		"GET /api/v1/vietnam/stream/{id}/download", "GET /api/v1/vietnam/downloads",
 	} {
 		ReadRoutes[r] = true
 	}
@@ -320,11 +319,6 @@ func init() {
 		"POST /api/v1/vietnam/stream":                   webserver.NeedSignedIn,
 		"GET /api/v1/vietnam/stream/{id}/manifest.m3u8": webserver.NeedSignedIn,
 		"GET /api/v1/vietnam/stream/{id}/seg/{n}":       webserver.NeedSignedIn,
-		"GET /api/v1/vietnam/stream/{id}/download":      webserver.NeedSignedIn,
-		"GET /api/v1/vietnam/downloads":                 webserver.NeedSignedIn,
-		"POST /api/v1/vietnam/downloads":                webserver.PermManageLibrary,
-		"POST /api/v1/vietnam/downloads/batch":          webserver.PermManageLibrary,
-		"DELETE /api/v1/vietnam/downloads/{id}":         webserver.PermManageLibrary,
 	} {
 		RoutePerms[r] = p
 	}

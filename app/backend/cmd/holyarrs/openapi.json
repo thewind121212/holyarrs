@@ -38794,78 +38794,6 @@
         "x-holyarrs-scope": "read"
       }
     },
-    "/api/v1/vietnam/downloads": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "Download list and folders"
-          }
-        },
-        "summary": "List Vietnam server downloads and writable Library folders",
-        "tags": [
-          "Vietnam"
-        ],
-        "x-holyarrs-part": "media",
-        "x-holyarrs-permission": "signed_in",
-        "x-holyarrs-scope": "read"
-      },
-      "post": {
-        "responses": {
-          "202": {
-            "description": "Download job started"
-          }
-        },
-        "summary": "Start downloading a Vietnamese episode into a Library folder",
-        "tags": [
-          "Vietnam"
-        ],
-        "x-holyarrs-part": "media",
-        "x-holyarrs-permission": "manage_library",
-        "x-holyarrs-scope": "write"
-      }
-    },
-    "/api/v1/vietnam/downloads/batch": {
-      "post": {
-        "responses": {
-          "202": {
-            "description": "Batch download jobs started"
-          }
-        },
-        "summary": "Start downloading multiple Vietnamese episodes into a Library folder",
-        "tags": [
-          "Vietnam"
-        ],
-        "x-holyarrs-part": "media",
-        "x-holyarrs-permission": "manage_library",
-        "x-holyarrs-scope": "write"
-      }
-    },
-    "/api/v1/vietnam/downloads/{id}": {
-      "delete": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Download removed"
-          }
-        },
-        "summary": "Cancel or remove a Vietnam server download",
-        "tags": [
-          "Vietnam"
-        ],
-        "x-holyarrs-part": "media",
-        "x-holyarrs-permission": "manage_library",
-        "x-holyarrs-scope": "write"
-      }
-    },
     "/api/v1/vietnam/image/{id}": {
       "get": {
         "parameters": [
@@ -38906,32 +38834,6 @@
         "x-holyarrs-part": "media",
         "x-holyarrs-permission": "signed_in",
         "x-holyarrs-scope": "write"
-      }
-    },
-    "/api/v1/vietnam/stream/{id}/download": {
-      "get": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Video stream"
-          }
-        },
-        "summary": "Download a Vietnamese video directly to the browser as a TS file",
-        "tags": [
-          "Vietnam"
-        ],
-        "x-holyarrs-part": "media",
-        "x-holyarrs-permission": "signed_in",
-        "x-holyarrs-scope": "read"
       }
     },
     "/api/v1/vietnam/stream/{id}/manifest.m3u8": {
