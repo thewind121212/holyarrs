@@ -158,6 +158,7 @@ albums_failed
 albums_removed
 alert
 aliases
+all
 all_time_down
 all_time_up
 allow

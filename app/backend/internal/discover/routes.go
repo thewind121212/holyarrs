@@ -87,6 +87,8 @@ type Deps struct {
 	Vietnam *VietnamService
 	// VietnamFolders lists writable movie and show Library folders.
 	VietnamFolders func(ctx context.Context) ([]VietnamFolder, error)
+	// VietnamOnDownloaded tells media servers when a Vietnam file finishes saving.
+	VietnamOnDownloaded func(dir, kind string)
 }
 
 // ServiceTopFetch reads one region's per-service top lists.

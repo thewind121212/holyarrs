@@ -9,16 +9,30 @@
 
 	let {
 		session,
+		startTime = 0,
+		hasPrev = false,
+		hasNext = false,
 		canSaveServer = false,
 		saving = false,
+		switching = false,
 		onclose,
-		onsave
+		onsave,
+		onprev,
+		onnext,
+		onprogress
 	}: {
 		session: VietnamStreamSession | null;
+		startTime?: number;
+		hasPrev?: boolean;
+		hasNext?: boolean;
 		canSaveServer?: boolean;
 		saving?: boolean;
+		switching?: boolean;
 		onclose: () => void;
 		onsave?: () => void;
+		onprev?: () => void;
+		onnext?: () => void;
+		onprogress?: (time: number, duration: number) => void;
 	} = $props();
 
 	let dialog = $state<HTMLDialogElement>();
@@ -37,19 +51,41 @@
 	$effect(() => {
 		const cur = session;
 		const el = video;
+		const resumeAt = startTime > 5 ? Math.floor(startTime) : 0;
 		playError = '';
 		if (!cur || !el) return;
 
 		let stopped = false;
 		let cleanup: (() => void) | undefined;
+		let lastSaved = 0;
 		const url = vietnamAssetUrl(cur.manifest_url);
+
+		const report = (force = false) => {
+			if (!onprogress || !el) return;
+			const now = Date.now();
+			if (!force && now - lastSaved < 3000) return;
+			if (Number.isFinite(el.currentTime) && el.currentTime > 1) {
+				lastSaved = now;
+				onprogress(el.currentTime, Number.isFinite(el.duration) ? el.duration : 0);
+			}
+		};
 
 		const onErr = () => {
 			if (!stopped) playError = t('discover.vietnam.streamError');
 		};
-		el.addEventListener('error', onErr);
+		const onTime = () => report(false);
+		const onPause = () => report(true);
+		const onEnded = () => {
+			report(true);
+			if (hasNext && onnext) onnext();
+		};
 
-		void attachHLS(el, url, nativeHLS(), 0, 2160, 720)
+		el.addEventListener('error', onErr);
+		el.addEventListener('timeupdate', onTime);
+		el.addEventListener('pause', onPause);
+		el.addEventListener('ended', onEnded);
+
+		void attachHLS(el, url, nativeHLS(), resumeAt, 2160, 720)
 			.then((fn) => {
 				if (stopped) {
 					fn();
@@ -63,8 +99,12 @@
 			});
 
 		return () => {
+			report(true);
 			stopped = true;
 			el.removeEventListener('error', onErr);
+			el.removeEventListener('timeupdate', onTime);
+			el.removeEventListener('pause', onPause);
+			el.removeEventListener('ended', onEnded);
 			cleanup?.();
 		};
 	});
@@ -104,15 +144,27 @@
 			</div>
 
 			<footer class="vn-player-foot">
-				{#if canSaveServer && onsave}
-					<Button variant="primary" icon="downloader" disabled={saving} onclick={onsave}>
-						{saving ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
-					</Button>
+				{#if hasPrev || hasNext}
+					<div class="vn-ep-nav">
+						<Button size="sm" icon="chevronLeft" disabled={!hasPrev || switching} onclick={() => onprev?.()}>
+							{t('discover.vietnam.prevEp')}
+						</Button>
+						<Button size="sm" icon="chevronRight" disabled={!hasNext || switching} onclick={() => onnext?.()}>
+							{t('discover.vietnam.nextEp')}
+						</Button>
+					</div>
 				{/if}
-				<a class="vn-dl-link" href={vietnamAssetUrl(session.download_url)} download={session.filename}>
-					<Icon name="download" size={16} />
-					<span>{t('discover.vietnam.downloadFile')}</span>
-				</a>
+				<div class="vn-foot-actions">
+					{#if canSaveServer && onsave}
+						<Button variant="primary" icon="downloader" disabled={saving} onclick={onsave}>
+							{saving ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
+						</Button>
+					{/if}
+					<a class="vn-dl-link" href={vietnamAssetUrl(session.download_url)} download={session.filename}>
+						<Icon name="download" size={16} />
+						<span>{t('discover.vietnam.downloadFile')}</span>
+					</a>
+				</div>
 			</footer>
 		</div>
 	{/if}
@@ -204,10 +256,20 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: flex-end;
+		justify-content: space-between;
 		gap: 10px;
 		padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
 		border-top: 1px solid var(--line);
+	}
+	.vn-ep-nav,
+	.vn-foot-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.vn-foot-actions {
+		margin-left: auto;
 	}
 	.vn-dl-link {
 		display: inline-flex;
@@ -238,8 +300,16 @@
 			max-height: 100dvh;
 		}
 		.vn-player-foot {
-			justify-content: stretch;
+			flex-direction: column;
+			align-items: stretch;
 		}
+		.vn-ep-nav,
+		.vn-foot-actions {
+			width: 100%;
+			margin-left: 0;
+		}
+		.vn-ep-nav :global(button),
+		.vn-foot-actions :global(button),
 		.vn-dl-link {
 			flex: 1;
 			min-height: 44px;

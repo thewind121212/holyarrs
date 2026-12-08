@@ -704,6 +704,7 @@
     "POST /api/v1/users/{id}/sso/unlink",
     "POST /api/v1/users/{id}/two-factor/reset",
     "POST /api/v1/vietnam/downloads",
+    "POST /api/v1/vietnam/downloads/batch",
     "POST /api/v1/vietnam/stream",
     "POST /lidarr/",
     "POST /mcp",

@@ -193,9 +193,15 @@ export {
 	fetchVietnamDetail,
 	fetchVietnamDownloads,
 	formatVietnamBytes,
+	formatVietnamTime,
+	readVietnamHistory,
+	removeVietnamHistory,
+	saveVietnamHistory,
+	startVietnamBatchDownload,
 	startVietnamDownload,
 	startVietnamStream,
 	vietnamAssetUrl,
+	type VietnamBatchAnswer,
 	type VietnamCatalog,
 	type VietnamCategory,
 	type VietnamDetail,
@@ -203,11 +209,14 @@ export {
 	type VietnamDownloadsAnswer,
 	type VietnamEpisode,
 	type VietnamFolder,
+	type VietnamHistoryItem,
 	type VietnamItem,
 	type VietnamServer,
 	type VietnamSource,
 	type VietnamStreamSession
 } from './vietnam.ts';
+export { default as VietnamContinue } from './VietnamContinue.svelte';
 export { default as VietnamDownloads } from './VietnamDownloads.svelte';
+export { default as VietnamGrid } from './VietnamGrid.svelte';
 export { default as VietnamPlayer } from './VietnamPlayer.svelte';
 export { default as VietnamSheet } from './VietnamSheet.svelte';

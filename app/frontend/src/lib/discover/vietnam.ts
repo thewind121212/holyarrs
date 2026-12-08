@@ -90,6 +90,29 @@ export interface VietnamDownloadsAnswer {
 	folders: VietnamFolder[];
 }
 
+export interface VietnamBatchAnswer {
+	downloads: VietnamDownload[];
+	count: number;
+}
+
+export interface VietnamHistoryItem {
+	source: string;
+	slug: string;
+	name: string;
+	kind: string;
+	year?: number;
+	poster?: string;
+	serverIdx: number;
+	episodeIdx: number;
+	episodeName: string;
+	time: number;
+	duration: number;
+	updatedAt: number;
+}
+
+const HISTORY_KEY = 'holyarrs.vietnam.history';
+const HISTORY_MAX = 16;
+
 export function vietnamAssetUrl(path?: string): string {
 	if (!path) return '';
 	return to(path);
@@ -130,8 +153,65 @@ export function startVietnamDownload(body: {
 	return api.post<VietnamDownload>('/vietnam/downloads', body);
 }
 
+export function startVietnamBatchDownload(body: {
+	source: string;
+	slug: string;
+	server: number;
+	episodes?: number[];
+	all?: boolean;
+	folder_id?: number;
+}): Promise<VietnamBatchAnswer> {
+	return api.post<VietnamBatchAnswer>('/vietnam/downloads/batch', body);
+}
+
 export function deleteVietnamDownload(id: string): Promise<void> {
 	return api.del(`/vietnam/downloads/${encodeURIComponent(id)}`);
+}
+
+export function readVietnamHistory(): VietnamHistoryItem[] {
+	try {
+		const raw = localStorage.getItem(HISTORY_KEY);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed
+			.filter((x): x is VietnamHistoryItem => !!x && typeof x.slug === 'string' && typeof x.name === 'string')
+			.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+			.slice(0, HISTORY_MAX);
+	} catch {
+		return [];
+	}
+}
+
+export function saveVietnamHistory(item: VietnamHistoryItem): VietnamHistoryItem[] {
+	const list = readVietnamHistory().filter((x) => !(x.source === item.source && x.slug === item.slug));
+	const next = [item, ...list].slice(0, HISTORY_MAX);
+	try {
+		localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+	} catch {
+		// Ignore private browsing storage refusals.
+	}
+	return next;
+}
+
+export function removeVietnamHistory(source: string, slug: string): VietnamHistoryItem[] {
+	const next = readVietnamHistory().filter((x) => !(x.source === source && x.slug === slug));
+	try {
+		localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+	} catch {
+		// Ignore private browsing storage refusals.
+	}
+	return next;
+}
+
+export function formatVietnamTime(sec: number): string {
+	if (!Number.isFinite(sec) || sec <= 0) return '0:00';
+	const total = Math.floor(sec);
+	const h = Math.floor(total / 3600);
+	const m = Math.floor((total % 3600) / 60);
+	const s = total % 60;
+	if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+	return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function formatVietnamBytes(bytes: number): string {

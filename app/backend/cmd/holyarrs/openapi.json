@@ -38824,6 +38824,22 @@
         "x-holyarrs-scope": "write"
       }
     },
+    "/api/v1/vietnam/downloads/batch": {
+      "post": {
+        "responses": {
+          "202": {
+            "description": "Batch download jobs started"
+          }
+        },
+        "summary": "Start downloading multiple Vietnamese episodes into a Library folder",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "manage_library",
+        "x-holyarrs-scope": "write"
+      }
+    },
     "/api/v1/vietnam/downloads/{id}": {
       "delete": {
         "parameters": [

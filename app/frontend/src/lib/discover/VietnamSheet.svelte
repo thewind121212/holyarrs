@@ -16,12 +16,14 @@
 		canSaveServer = false,
 		busyWatch = false,
 		busySave = false,
+		busyBatch = false,
 		busyFile = false,
 		serverIdx = $bindable(0),
 		episodeIdx = $bindable(0),
 		folderId = $bindable(0),
 		onwatch,
 		onsave,
+		onbatchsave,
 		ondownloadfile,
 		onretry
 	}: {
@@ -34,15 +36,20 @@
 		canSaveServer?: boolean;
 		busyWatch?: boolean;
 		busySave?: boolean;
+		busyBatch?: boolean;
 		busyFile?: boolean;
 		serverIdx: number;
 		episodeIdx: number;
 		folderId: number;
 		onwatch: () => void;
 		onsave: () => void;
+		onbatchsave?: (episodes: number[], all: boolean) => void;
 		ondownloadfile: () => void;
 		onretry: () => void;
 	} = $props();
+
+	let selectMode = $state(false);
+	let pickedEps = $state<number[]>([]);
 
 	const shown = $derived(detail ?? item);
 	const servers = $derived(detail?.servers ?? []);
@@ -50,6 +57,22 @@
 	const episodes = $derived(activeServer?.episodes ?? []);
 	const activeEp = $derived(episodes[episodeIdx] ?? episodes[0] ?? null);
 	const canStream = $derived(!!activeEp?.has_stream);
+	const streamableCount = $derived(episodes.filter((e) => e.has_stream).length);
+
+	$effect(() => {
+		void open;
+		void serverIdx;
+		selectMode = false;
+		pickedEps = [];
+	});
+
+	function togglePickEp(idx: number) {
+		if (pickedEps.includes(idx)) {
+			pickedEps = pickedEps.filter((x) => x !== idx);
+		} else {
+			pickedEps = [...pickedEps, idx].sort((a, b) => a - b);
+		}
+	}
 </script>
 
 <Sheet bind:open title={shown?.name ?? t('discover.vietnam.title')} size="lg">
@@ -121,15 +144,40 @@
 				{/if}
 
 				<div class="vn-block">
-					<span class="vn-label">{t('discover.vietnam.episodes')} ({episodes.length})</span>
+					<div class="vn-ep-head">
+						<span class="vn-label">{t('discover.vietnam.episodes')} ({episodes.length})</span>
+						{#if canSaveServer && folders.length > 0 && streamableCount > 1 && onbatchsave}
+							<div class="vn-ep-tools">
+								<button
+									type="button"
+									class="vn-mini-btn"
+									class:active={selectMode}
+									onclick={() => {
+										selectMode = !selectMode;
+										pickedEps = [];
+									}}
+								>
+									{selectMode ? t('discover.vietnam.doneSelecting') : t('discover.vietnam.selectEpisodes')}
+								</button>
+								<button
+									type="button"
+									class="vn-mini-btn"
+									disabled={busyBatch}
+									onclick={() => onbatchsave([], true)}
+								>
+									{t('discover.vietnam.downloadAll', { n: streamableCount })}
+								</button>
+							</div>
+						{/if}
+					</div>
 					<div class="vn-eps">
 						{#each episodes as ep, i (ep.slug + i)}
 							<button
 								type="button"
 								class="vn-ep"
-								class:active={episodeIdx === i}
+								class:active={selectMode ? pickedEps.includes(i) : episodeIdx === i}
 								disabled={!ep.has_stream}
-								onclick={() => (episodeIdx = i)}
+								onclick={() => (selectMode ? togglePickEp(i) : (episodeIdx = i))}
 							>
 								{ep.name}
 							</button>
@@ -157,17 +205,23 @@
 				{/if}
 
 				<div class="vn-actions">
-					<Button variant="primary" icon="play" disabled={!canStream || busyWatch} onclick={onwatch}>
-						{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
-					</Button>
-					{#if canSaveServer && folders.length > 0}
-						<Button icon="downloader" disabled={!canStream || busySave} onclick={onsave}>
-							{busySave ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
+					{#if selectMode && onbatchsave}
+						<Button variant="primary" icon="downloader" disabled={pickedEps.length === 0 || busyBatch} onclick={() => onbatchsave(pickedEps, false)}>
+							{busyBatch ? t('discover.vietnam.saving') : t('discover.vietnam.saveSelected', { n: pickedEps.length })}
+						</Button>
+					{:else}
+						<Button variant="primary" icon="play" disabled={!canStream || busyWatch} onclick={onwatch}>
+							{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
+						</Button>
+						{#if canSaveServer && folders.length > 0}
+							<Button icon="downloader" disabled={!canStream || busySave} onclick={onsave}>
+								{busySave ? t('discover.vietnam.saving') : t('discover.vietnam.saveServer')}
+							</Button>
+						{/if}
+						<Button icon="download" disabled={!canStream || busyFile} onclick={ondownloadfile}>
+							{busyFile ? t('discover.vietnam.preparing') : t('discover.vietnam.downloadFile')}
 						</Button>
 					{/if}
-					<Button icon="download" disabled={!canStream || busyFile} onclick={ondownloadfile}>
-						{busyFile ? t('discover.vietnam.preparing') : t('discover.vietnam.downloadFile')}
-					</Button>
 				</div>
 			{:else}
 				<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
@@ -263,6 +317,38 @@
 		color: var(--text-muted);
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
+	}
+	.vn-ep-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.vn-ep-tools {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.vn-mini-btn {
+		min-height: 32px;
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
+		color: var(--text);
+		font: 600 var(--text-xs)/1 var(--font-ui);
+		cursor: pointer;
+	}
+	.vn-mini-btn.active {
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
+		color: var(--text-on-red);
+	}
+	.vn-mini-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 	.vn-pills {
 		display: flex;

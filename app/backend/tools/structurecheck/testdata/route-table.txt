@@ -682,6 +682,7 @@ POST /api/v1/users/{id}/sessions/end-all auth=users scope=admin assurance=false 
 POST /api/v1/users/{id}/sso/unlink auth=owner scope=admin assurance=true part=core
 POST /api/v1/users/{id}/two-factor/reset auth=users scope=admin assurance=true part=core
 POST /api/v1/vietnam/downloads auth=manage_library scope=write assurance=false part=media
+POST /api/v1/vietnam/downloads/batch auth=manage_library scope=write assurance=false part=media
 POST /api/v1/vietnam/stream auth=signed_in scope=write assurance=false part=media
 POST /command auth=unlisted scope=admin assurance=false part=-
 POST /customformat auth=unlisted scope=admin assurance=false part=-

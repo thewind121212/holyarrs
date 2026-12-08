@@ -865,5 +865,14 @@
 	"discover.vietnam.director": "Đạo diễn",
 	"discover.vietnam.catTheater": "Phim chiếu rạp",
 	"discover.vietnam.yearLabel": "Năm",
-	"discover.vietnam.allYears": "Tất cả năm"
+	"discover.vietnam.allYears": "Tất cả năm",
+	"discover.vietnam.continueWatching": "Xem tiếp",
+	"discover.vietnam.resume": "Tiếp tục",
+	"discover.vietnam.prevEp": "Tập trước",
+	"discover.vietnam.nextEp": "Tập sau",
+	"discover.vietnam.selectEpisodes": "Chọn nhiều tập",
+	"discover.vietnam.doneSelecting": "Xong",
+	"discover.vietnam.downloadAll": "Tải tất cả ({n})",
+	"discover.vietnam.saveSelected": "Lưu {n} tập đã chọn",
+	"discover.vietnam.batchSavedToast": "Đã đưa {n} tập của {name} vào hàng đợi tải"
 }

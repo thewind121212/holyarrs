@@ -11,6 +11,7 @@ func init() {
 		"GET /api/v1/vietnam/stream/{id}/download",
 		"GET /api/v1/vietnam/downloads",
 		"POST /api/v1/vietnam/downloads",
+		"POST /api/v1/vietnam/downloads/batch",
 		"DELETE /api/v1/vietnam/downloads/{id}",
 	} {
 		routeOwners[r] = Media

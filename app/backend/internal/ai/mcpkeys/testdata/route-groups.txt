@@ -682,6 +682,7 @@ POST /api/v1/users/{id}/sessions/end-all admin
 POST /api/v1/users/{id}/sso/unlink admin
 POST /api/v1/users/{id}/two-factor/reset admin
 POST /api/v1/vietnam/downloads add
+POST /api/v1/vietnam/downloads/batch add
 POST /api/v1/vietnam/stream add
 POST /command control
 POST /customformat settings

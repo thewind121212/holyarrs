@@ -2530,5 +2530,7 @@
 	"server.discover.stream-session-expired-press-watch-again": "Stream session expired. Press Watch again.",
 	"server.discover.upstream-did-not-return-an-hls": "Upstream did not return an HLS playlist.",
 	"server.discover.upstream-stream-segment-failed": "Upstream stream segment failed.",
-	"server.discover.vietnamese-movie-source-is-temporarily-unavailable": "Vietnamese movie source is temporarily unavailable."
+	"server.discover.vietnamese-movie-source-is-temporarily-unavailable": "Vietnamese movie source is temporarily unavailable.",
+	"server.discover.could-not-start-downloads-for-the": "Could not start downloads for the selected episodes.",
+	"server.discover.no-direct-hd-stream-is-available-2": "No direct HD stream is available for the selected episodes."
 }

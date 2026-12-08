@@ -6,18 +6,21 @@
 	import { toasts } from '#lib/core/toasts.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import LoadError from '#lib/ui/LoadError.svelte';
-	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import {
 		deleteVietnamDownload,
 		fetchVietnamCatalog,
 		fetchVietnamDetail,
 		fetchVietnamDownloads,
+		readVietnamHistory,
+		removeVietnamHistory,
+		saveVietnamHistory,
+		startVietnamBatchDownload,
 		startVietnamDownload,
 		startVietnamStream,
 		vietnamAssetUrl,
+		VietnamContinue,
 		VietnamDownloads,
+		VietnamGrid,
 		VietnamPlayer,
 		VietnamSheet,
 		type VietnamCatalog,
@@ -25,6 +28,7 @@
 		type VietnamDetail,
 		type VietnamDownload,
 		type VietnamFolder,
+		type VietnamHistoryItem,
 		type VietnamItem,
 		type VietnamSource,
 		type VietnamStreamSession
@@ -59,9 +63,17 @@
 	let folderId = $state(0);
 	let busyWatch = $state(false);
 	let busySave = $state(false);
+	let busyBatch = $state(false);
 	let busyFile = $state(false);
 
+	let history = $state<VietnamHistoryItem[]>([]);
 	let playerSession = $state<VietnamStreamSession | null>(null);
+	let playerStartTime = $state(0);
+	let playerSwitching = $state(false);
+
+	const activeEpisodes = $derived(detail?.servers?.[serverIdx]?.episodes ?? []);
+	const hasPrevEp = $derived(episodeIdx > 0 && !!activeEpisodes[episodeIdx - 1]?.has_stream);
+	const hasNextEp = $derived(episodeIdx + 1 < activeEpisodes.length && !!activeEpisodes[episodeIdx + 1]?.has_stream);
 
 	const categories: { id: VietnamCategory; key: string }[] = [
 		{ id: 'theater', key: 'discover.vietnam.catTheater' },
@@ -177,23 +189,118 @@
 		}
 	}
 
-	async function watchSelected() {
+	async function watchEpisode(epIndex: number, resumeSeconds = 0) {
 		const target = detail ?? pickedItem;
 		if (!target) return;
 		busyWatch = true;
+		playerSwitching = true;
 		try {
 			const s = await startVietnamStream({
 				source: target.source || 'kkphim',
 				slug: target.slug,
 				server: serverIdx,
-				episode: episodeIdx
+				episode: epIndex
 			});
+			episodeIdx = epIndex;
+			playerStartTime = resumeSeconds;
 			sheetOpen = false;
 			playerSession = s;
+			history = saveVietnamHistory({
+				source: target.source || 'kkphim',
+				slug: target.slug,
+				name: target.name,
+				kind: target.kind,
+				year: target.year,
+				poster: target.backdrop || target.poster,
+				serverIdx,
+				episodeIdx: epIndex,
+				episodeName: s.episode,
+				time: resumeSeconds,
+				duration: 0,
+				updatedAt: Date.now()
+			});
 		} catch (e) {
 			toasts.push(message(e) || t('discover.vietnam.noStream'), 'fail');
 		} finally {
 			busyWatch = false;
+			playerSwitching = false;
+		}
+	}
+
+	async function watchSelected() {
+		const target = detail ?? pickedItem;
+		if (!target) return;
+		const saved = history.find((h) => h.source === (target.source || 'kkphim') && h.slug === target.slug && h.serverIdx === serverIdx && h.episodeIdx === episodeIdx);
+		const resume = saved && saved.time > 5 && (!saved.duration || saved.time < saved.duration - 20) ? saved.time : 0;
+		await watchEpisode(episodeIdx, resume);
+	}
+
+	async function resumeHistoryItem(item: VietnamHistoryItem) {
+		pickedItem = {
+			slug: item.slug,
+			source: item.source,
+			name: item.name,
+			origin_name: item.name,
+			kind: item.kind,
+			year: item.year,
+			poster: item.poster,
+			backdrop: item.poster
+		};
+		serverIdx = item.serverIdx;
+		episodeIdx = item.episodeIdx;
+		if (folders.length > 0) {
+			const match = folders.find((f) => f.kind === item.kind);
+			folderId = match ? match.id : folders[0].id;
+		}
+		try {
+			detail = await fetchVietnamDetail(item.source || 'kkphim', item.slug);
+		} catch {
+			detail = null;
+		}
+		const resume = item.time > 5 && (!item.duration || item.time < item.duration - 20) ? item.time : 0;
+		await watchEpisode(item.episodeIdx, resume);
+	}
+
+	function recordProgress(time: number, duration: number) {
+		const target = detail ?? pickedItem;
+		if (!target || !playerSession) return;
+		history = saveVietnamHistory({
+			source: target.source || 'kkphim',
+			slug: target.slug,
+			name: target.name,
+			kind: target.kind,
+			year: target.year,
+			poster: target.backdrop || target.poster,
+			serverIdx,
+			episodeIdx,
+			episodeName: playerSession.episode,
+			time,
+			duration,
+			updatedAt: Date.now()
+		});
+	}
+
+	async function saveBatchSelected(episodes: number[], all: boolean) {
+		const target = detail ?? pickedItem;
+		if (!target) return;
+		busyBatch = true;
+		try {
+			const res = await startVietnamBatchDownload({
+				source: target.source || 'kkphim',
+				slug: target.slug,
+				server: serverIdx,
+				episodes: all ? undefined : episodes,
+				all,
+				folder_id: folderId || undefined
+			});
+			downloads = [...res.downloads, ...downloads.filter((d) => !res.downloads.some((n) => n.id === d.id))];
+			downloadsOpen = true;
+			sheetOpen = false;
+			toasts.push(t('discover.vietnam.batchSavedToast', { n: res.count, name: target.name }), 'ok');
+		} catch (e) {
+			toasts.push(message(e), 'fail');
+		} finally {
+			busyBatch = false;
 		}
 	}
 
@@ -253,6 +360,7 @@
 	}
 
 	onMount(() => {
+		history = readVietnamHistory();
 		void loadCatalog();
 		void loadDownloads();
 		return () => catalogAbort?.abort();
@@ -345,59 +453,22 @@
 		<VietnamDownloads {downloads} {canSaveServer} onclose={() => (downloadsOpen = false)} onremove={(id) => void removeDownload(id)} />
 	{/if}
 
-	{#if loading}
-		<div class="vn-grid" aria-busy="true">
-			{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
-				<div class="vn-sk">
-					<Skeleton height="auto" width="100%" />
-				</div>
-			{/each}
-		</div>
-	{:else if loadErr}
-		<LoadError hasData={false} message={loadErr} onretry={() => void loadCatalog()} />
-	{:else if !catalog || catalog.items.length === 0}
-		<EmptyState icon="film" title={t('discover.vietnam.empty')} />
-	{:else}
-		<div class="vn-grid">
-			{#each catalog.items as item (`${item.source}:${item.slug}`)}
-				<button type="button" class="vn-card" onclick={() => void openItem(item)}>
-					<div class="vn-art">
-						{#if item.poster}
-							<img src={vietnamAssetUrl(item.poster)} alt={item.name} loading="lazy" decoding="async" />
-						{:else}
-							<div class="vn-no-art"><Icon name="film" size={28} /></div>
-						{/if}
-						{#if item.quality}
-							<span class="vn-badge-q">{item.quality}</span>
-						{/if}
-						{#if item.episode_current}
-							<span class="vn-badge-ep">{item.episode_current}</span>
-						{/if}
-					</div>
-					<div class="vn-card-body">
-						<span class="vn-name">{item.name}</span>
-						<span class="vn-meta-line">
-							{#if item.year}{item.year}{/if}
-							{#if item.year && item.language} · {/if}
-							{#if item.language}{item.language}{/if}
-						</span>
-					</div>
-				</button>
-			{/each}
-		</div>
-
-		{#if catalog.total_pages > 1}
-			<nav class="vn-pager" aria-label={t('discover.vietnam.pageOf', { page: catalog.page, total: catalog.total_pages })}>
-				<Button size="sm" icon="chevronLeft" disabled={catalog.page <= 1} onclick={() => goPage(catalog!.page - 1)}>
-					{t('discover.vietnam.prev')}
-				</Button>
-				<span class="vn-page-num">{t('discover.vietnam.pageOf', { page: catalog.page, total: catalog.total_pages })}</span>
-				<Button size="sm" icon="chevronRight" disabled={catalog.page >= catalog.total_pages} onclick={() => goPage(catalog!.page + 1)}>
-					{t('discover.vietnam.next')}
-				</Button>
-			</nav>
-		{/if}
+	{#if !activeQuery}
+		<VietnamContinue
+			items={history}
+			onresume={(it) => void resumeHistoryItem(it)}
+			onremove={(it) => (history = removeVietnamHistory(it.source, it.slug))}
+		/>
 	{/if}
+
+	<VietnamGrid
+		{catalog}
+		{loading}
+		error={loadErr}
+		onpick={(item) => void openItem(item)}
+		onretry={() => void loadCatalog()}
+		onpage={(p) => goPage(p)}
+	/>
 </section>
 
 <VietnamSheet
@@ -410,12 +481,14 @@
 	{canSaveServer}
 	{busyWatch}
 	{busySave}
+	{busyBatch}
 	{busyFile}
 	bind:serverIdx
 	bind:episodeIdx
 	bind:folderId
 	onwatch={() => void watchSelected()}
 	onsave={() => void saveToServerSelected()}
+	onbatchsave={(eps, all) => void saveBatchSelected(eps, all)}
 	ondownloadfile={() => void downloadFileSelected()}
 	onretry={() => {
 		if (pickedItem) void loadDetail(pickedItem);
@@ -424,10 +497,21 @@
 
 <VietnamPlayer
 	session={playerSession}
+	startTime={playerStartTime}
+	hasPrev={hasPrevEp}
+	hasNext={hasNextEp}
 	canSaveServer={canSaveServer && folders.length > 0}
 	saving={busySave}
+	switching={playerSwitching}
 	onclose={() => (playerSession = null)}
 	onsave={() => void saveToServerSelected()}
+	onprev={() => {
+		if (hasPrevEp) void watchEpisode(episodeIdx - 1, 0);
+	}}
+	onnext={() => {
+		if (hasNextEp) void watchEpisode(episodeIdx + 1, 0);
+	}}
+	onprogress={(tm, dur) => recordProgress(tm, dur)}
 />
 
 <style>
@@ -588,135 +672,11 @@
 		color: var(--text-on-red);
 		font-weight: 600;
 	}
-	.vn-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-		gap: 16px;
-		min-width: 0;
-	}
-	.vn-sk {
-		aspect-ratio: 2 / 3;
-		border-radius: 12px;
-		overflow: hidden;
-	}
-	.vn-sk :global(.sk) {
-		height: 100%;
-	}
-	.vn-card {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text);
-		text-align: left;
-		cursor: pointer;
-		min-width: 0;
-	}
-	.vn-card:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 4px;
-		border-radius: 12px;
-	}
-	.vn-art {
-		position: relative;
-		width: 100%;
-		aspect-ratio: 2 / 3;
-		border-radius: 12px;
-		overflow: hidden;
-		background: var(--surface-2);
-		border: 1px solid var(--line);
-	}
-	.vn-art img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		display: block;
-		transition: transform 220ms var(--ease-out);
-	}
-	.vn-card:hover .vn-art img {
-		transform: scale(1.03);
-	}
-	.vn-no-art {
-		width: 100%;
-		height: 100%;
-		display: grid;
-		place-items: center;
-		color: var(--text-muted);
-	}
-	.vn-badge-q,
-	.vn-badge-ep {
-		position: absolute;
-		padding: 2px 7px;
-		border-radius: 7px;
-		font-size: 11px;
-		font-weight: 700;
-		line-height: 1.3;
-		backdrop-filter: blur(8px);
-	}
-	.vn-badge-q {
-		top: 8px;
-		left: 8px;
-		background: color-mix(in srgb, var(--accent-fill) 92%, #000);
-		color: var(--text-on-red);
-	}
-	.vn-badge-ep {
-		right: 8px;
-		bottom: 8px;
-		max-width: calc(100% - 16px);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		background: rgb(15 17 24 / 0.84);
-		color: #fff;
-	}
-	.vn-card-body {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-	.vn-name {
-		font-size: var(--text-sm);
-		font-weight: 600;
-		line-height: 1.3;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-	.vn-meta-line {
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.vn-pager {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 12px;
-		padding: 8px 0 4px;
-	}
-	.vn-page-num {
-		font-size: var(--text-sm);
-		color: var(--text-muted);
-	}
 	@media (max-width: 639px) {
-		.vn-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 12px;
-		}
 		.vn-chip,
 		.vn-src,
 		.vn-year-select,
 		.vn-dl-toggle {
-			min-height: 44px;
-		}
-		.vn-pager :global(button) {
 			min-height: 44px;
 		}
 	}

@@ -865,5 +865,14 @@
 	"discover.vietnam.director": "Director",
 	"discover.vietnam.catTheater": "Movie Theater",
 	"discover.vietnam.yearLabel": "Year",
-	"discover.vietnam.allYears": "All years"
+	"discover.vietnam.allYears": "All years",
+	"discover.vietnam.continueWatching": "Continue watching",
+	"discover.vietnam.resume": "Resume",
+	"discover.vietnam.prevEp": "Prev ep",
+	"discover.vietnam.nextEp": "Next ep",
+	"discover.vietnam.selectEpisodes": "Select episodes",
+	"discover.vietnam.doneSelecting": "Done",
+	"discover.vietnam.downloadAll": "Download all ({n})",
+	"discover.vietnam.saveSelected": "Save {n} selected",
+	"discover.vietnam.batchSavedToast": "Queued {n} episodes of {name} to server"
 }

@@ -23,6 +23,7 @@ func (h *Handlers) vietnamRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/vietnam/stream/{id}/download", h.vietnamStreamDownload)
 	m.HandleFunc("GET /api/v1/vietnam/downloads", h.vietnamListDownloads)
 	m.HandleFunc("POST /api/v1/vietnam/downloads", h.vietnamStartDownload)
+	m.HandleFunc("POST /api/v1/vietnam/downloads/batch", h.vietnamStartBatchDownload)
 	m.HandleFunc("DELETE /api/v1/vietnam/downloads/{id}", h.vietnamDeleteDownload)
 }
 
@@ -295,12 +296,96 @@ func (h *Handlers) vietnamStartDownload(w http.ResponseWriter, r *http.Request) 
 		webserver.Fail(w, http.StatusBadRequest, "Add a writable Movies or TV shows Library folder in Settings first.")
 		return
 	}
-	job, err := h.vietnam().startServerDownload(chosen, det, ep)
+	job, err := h.vietnam().startServerDownload(chosen, det, ep, h.vietnamNotify)
 	if err != nil {
 		webserver.Fail(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
 	webserver.WriteJSON(w, http.StatusAccepted, job)
+}
+
+type vnBatchDownloadReq struct {
+	Source   string `json:"source"`
+	Slug     string `json:"slug"`
+	Server   int    `json:"server"`
+	Episodes []int  `json:"episodes"`
+	All      bool   `json:"all"`
+	FolderID int64  `json:"folder_id"`
+}
+
+func (h *Handlers) vietnamStartBatchDownload(w http.ResponseWriter, r *http.Request) {
+	var body vnBatchDownloadReq
+	if !decodeVNJSON(w, r, &body) {
+		return
+	}
+	det, err := h.vietnam().Detail(r.Context(), body.Source, body.Slug)
+	if err != nil {
+		webserver.Fail(w, http.StatusBadGateway, "Could not load movie details.")
+		return
+	}
+	if body.Server < 0 || body.Server >= len(det.Servers) {
+		webserver.Fail(w, http.StatusBadRequest, "Invalid server selection.")
+		return
+	}
+	allEps := det.Servers[body.Server].Episodes
+	var picked []VietnamEpisode
+	if body.All {
+		for _, ep := range allEps {
+			if ep.HasStream && ep.m3u8URL != "" {
+				picked = append(picked, ep)
+			}
+		}
+	} else {
+		seen := map[int]bool{}
+		for _, idx := range body.Episodes {
+			if idx < 0 || idx >= len(allEps) || seen[idx] {
+				continue
+			}
+			seen[idx] = true
+			if allEps[idx].HasStream && allEps[idx].m3u8URL != "" {
+				picked = append(picked, allEps[idx])
+			}
+		}
+	}
+	if len(picked) == 0 {
+		webserver.Fail(w, http.StatusUnprocessableEntity, "No direct HD stream is available for the selected episodes.")
+		return
+	}
+	var folders []VietnamFolder
+	if h.VietnamFolders != nil {
+		folders, err = h.VietnamFolders(r.Context())
+		if err != nil {
+			webserver.Internal(w, "api", err)
+			return
+		}
+	}
+	chosen, ok := pickVietnamFolder(folders, body.FolderID, det.Kind)
+	if !ok {
+		webserver.Fail(w, http.StatusBadRequest, "Add a writable Movies or TV shows Library folder in Settings first.")
+		return
+	}
+	started := make([]VietnamDownload, 0, len(picked))
+	for _, ep := range picked {
+		job, err := h.vietnam().startServerDownload(chosen, det, ep, h.vietnamNotify)
+		if err == nil {
+			started = append(started, job)
+		}
+	}
+	if len(started) == 0 {
+		webserver.Fail(w, http.StatusUnprocessableEntity, "Could not start downloads for the selected episodes.")
+		return
+	}
+	webserver.WriteJSON(w, http.StatusAccepted, map[string]any{
+		"downloads": started,
+		"count":     len(started),
+	})
+}
+
+func (h *Handlers) vietnamNotify(dir, kind string) {
+	if h.VietnamOnDownloaded == nil {
+		return
+	}
+	h.VietnamOnDownloaded(dir, kind)
 }
 
 func (h *Handlers) vietnamDeleteDownload(w http.ResponseWriter, r *http.Request) {

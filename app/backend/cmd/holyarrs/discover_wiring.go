@@ -11,6 +11,7 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/discover"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/health"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
+	"github.com/HolyArrs/holyarrs/app/backend/internal/mediaservers"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/metadata"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/music"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/shows"
@@ -94,6 +95,11 @@ func (a *handlers) newDiscover() *discover.Handlers {
 				out = append(out, discover.VietnamFolder{ID: f.ID, Path: f.Path, Kind: f.Kind, Label: f.Label})
 			}
 			return out, nil
+		},
+		VietnamOnDownloaded: func(dir, _ string) {
+			if a.s.Media != nil {
+				a.s.Media.Queue(context.Background(), dir, mediaservers.Created)
+			}
 		}}}
 }
 

@@ -8,17 +8,22 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	vnDownloadWorkers  = 4
-	vnDownloadMaxJobs  = 40
-	vnSegmentRetries   = 3
+	vnDownloadWorkers   = 4
+	vnDownloadMaxJobs   = 120
+	vnDownloadMaxActive = 2
+	vnSegmentRetries    = 3
 )
+
+var vnEpisodeNumRe = regexp.MustCompile(`\d+`)
 
 // VietnamFolder is a writable Library folder a Vietnam download can target.
 type VietnamFolder struct {
@@ -30,20 +35,20 @@ type VietnamFolder struct {
 
 // VietnamDownload tracks one server-side HLS download saved to disk.
 type VietnamDownload struct {
-	ID            string    `json:"id"`
-	Source        string    `json:"source"`
-	Slug          string    `json:"slug"`
-	Title         string    `json:"title"`
-	Episode       string    `json:"episode"`
-	FolderPath    string    `json:"folder_path"`
-	FilePath      string    `json:"file_path,omitempty"`
-	Status        string    `json:"status"` // queued, downloading, finished, failed, cancelled
-	Percent       int       `json:"percent"`
-	SegmentsDone  int       `json:"segments_done"`
-	SegmentsTotal int       `json:"segments_total"`
-	Bytes         int64     `json:"bytes"`
-	Error         string    `json:"error,omitempty"`
-	StartedAt     time.Time `json:"started_at"`
+	ID            string     `json:"id"`
+	Source        string     `json:"source"`
+	Slug          string     `json:"slug"`
+	Title         string     `json:"title"`
+	Episode       string     `json:"episode"`
+	FolderPath    string     `json:"folder_path"`
+	FilePath      string     `json:"file_path,omitempty"`
+	Status        string     `json:"status"` // queued, downloading, finished, failed, cancelled
+	Percent       int        `json:"percent"`
+	SegmentsDone  int        `json:"segments_done"`
+	SegmentsTotal int        `json:"segments_total"`
+	Bytes         int64      `json:"bytes"`
+	Error         string     `json:"error,omitempty"`
+	StartedAt     time.Time  `json:"started_at"`
 	FinishedAt    *time.Time `json:"finished_at,omitempty"`
 }
 
@@ -55,6 +60,31 @@ type vnDownloadJob struct {
 type vnDownloadManager struct {
 	mu   sync.Mutex
 	jobs map[string]*vnDownloadJob
+	sem  chan struct{}
+}
+
+func (m *vnDownloadManager) acquire(ctx context.Context) error {
+	m.mu.Lock()
+	if m.sem == nil {
+		m.sem = make(chan struct{}, vnDownloadMaxActive)
+	}
+	sem := m.sem
+	m.mu.Unlock()
+	select {
+	case sem <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (m *vnDownloadManager) release() {
+	m.mu.Lock()
+	sem := m.sem
+	m.mu.Unlock()
+	if sem != nil {
+		<-sem
+	}
 }
 
 func (m *vnDownloadManager) list() []VietnamDownload {
@@ -90,27 +120,66 @@ func (m *vnDownloadManager) cancelOrRemove(id string) bool {
 	return true
 }
 
-func (s *VietnamService) startServerDownload(folder VietnamFolder, det VietnamDetail, ep VietnamEpisode) (VietnamDownload, error) {
+// vnDestPath builds Jellyfin and Plex friendly paths inside the chosen Library
+// folder: movies sit in <Title (Year)>/<Title (Year)>.ts while shows place
+// episodes under <Title (Year)>/Season 01/<Title (Year)> - S01E01.ts.
+func vnDestPath(folder VietnamFolder, det VietnamDetail, ep VietnamEpisode) (string, string, error) {
+	if strings.TrimSpace(folder.Path) == "" {
+		return "", "", errors.New("no writable Library folder is configured")
+	}
+	showName := vnSanitizeName(det.Name)
+	if showName == "" {
+		showName = vnSanitizeName(det.Slug)
+	}
+	if showName == "" {
+		showName = "vietnam-video"
+	}
+	titleDir := showName
+	if det.Year > 0 {
+		titleDir = fmt.Sprintf("%s (%d)", showName, det.Year)
+	}
+
+	isShow := det.Kind == "show" || folder.Kind == "show"
+	destDir := filepath.Join(folder.Path, titleDir)
+	var fileName string
+	if isShow && !strings.EqualFold(strings.TrimSpace(ep.Name), "full") {
+		destDir = filepath.Join(destDir, "Season 01")
+		if num, ok := vnParseEpisodeNum(ep.Name); ok {
+			fileName = fmt.Sprintf("%s - S01E%02d.ts", titleDir, num)
+		} else {
+			fileName = vnFilename(det.Name, det.Year, ep.Name)
+		}
+	} else {
+		fileName = vnFilename(det.Name, det.Year, ep.Name)
+	}
+
+	destPath := filepath.Join(destDir, fileName)
+	rel, err := filepath.Rel(filepath.Clean(folder.Path), filepath.Clean(destPath))
+	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		return "", "", errors.New("invalid destination path")
+	}
+	return destDir, destPath, nil
+}
+
+func vnParseEpisodeNum(name string) (int, bool) {
+	m := vnEpisodeNumRe.FindString(strings.TrimSpace(name))
+	if m == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m)
+	if err != nil || n <= 0 || n > 9999 {
+		return 0, false
+	}
+	return n, true
+}
+
+func (s *VietnamService) startServerDownload(folder VietnamFolder, det VietnamDetail, ep VietnamEpisode, onDone func(dir, kind string)) (VietnamDownload, error) {
 	if ep.m3u8URL == "" {
 		return VietnamDownload{}, errors.New("this episode has no direct HLS stream to download")
 	}
-	if strings.TrimSpace(folder.Path) == "" {
-		return VietnamDownload{}, errors.New("no writable Library folder is configured")
-	}
-	folderName := vnSanitizeName(det.Name)
-	if folderName == "" {
-		folderName = vnSanitizeName(det.Slug)
-	}
-	if det.Year > 0 {
-		folderName = fmt.Sprintf("%s (%d)", folderName, det.Year)
-	}
-	fileName := vnFilename(det.Name, det.Year, ep.Name)
-	destDir := filepath.Join(folder.Path, folderName)
-	destPath := filepath.Join(destDir, fileName)
-	// Guard against any path escape outside the chosen Library folder.
-	rel, err := filepath.Rel(filepath.Clean(folder.Path), filepath.Clean(destPath))
-	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
-		return VietnamDownload{}, errors.New("invalid destination path")
+	destDir, destPath, err := vnDestPath(folder, det, ep)
+	if err != nil {
+		return VietnamDownload{}, err
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -142,7 +211,7 @@ func (s *VietnamService) startServerDownload(folder VietnamFolder, det VietnamDe
 	snap := job.VietnamDownload
 	m.mu.Unlock()
 
-	go s.runDownloadJob(ctx, id, destDir, destPath, ep.m3u8URL)
+	go s.runDownloadJob(ctx, id, destDir, destPath, det.Kind, ep.m3u8URL, onDone)
 	return snap, nil
 }
 
@@ -171,7 +240,7 @@ func (s *VietnamService) updateJob(id string, fn func(*vnDownloadJob)) {
 	}
 }
 
-func (s *VietnamService) runDownloadJob(ctx context.Context, id, destDir, destPath, manifestURL string) {
+func (s *VietnamService) runDownloadJob(ctx context.Context, id, destDir, destPath, kind, manifestURL string, onDone func(dir, kind string)) {
 	fail := func(err error) {
 		now := time.Now().UTC()
 		s.updateJob(id, func(j *vnDownloadJob) {
@@ -187,6 +256,12 @@ func (s *VietnamService) runDownloadJob(ctx context.Context, id, destDir, destPa
 			j.FinishedAt = &now
 		})
 	}
+
+	if err := s.downloads.acquire(ctx); err != nil {
+		fail(err)
+		return
+	}
+	defer s.downloads.release()
 
 	s.updateJob(id, func(j *vnDownloadJob) { j.Status = "downloading" })
 
@@ -281,6 +356,9 @@ func (s *VietnamService) runDownloadJob(ctx context.Context, id, destDir, destPa
 		j.Bytes = written
 		j.FinishedAt = &now
 	})
+	if onDone != nil {
+		onDone(destDir, kind)
+	}
 }
 
 func (s *VietnamService) fetchSegmentWithRetry(ctx context.Context, segURL string) ([]byte, error) {

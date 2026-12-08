@@ -323,6 +323,7 @@ func init() {
 		"GET /api/v1/vietnam/stream/{id}/download":      webserver.NeedSignedIn,
 		"GET /api/v1/vietnam/downloads":                 webserver.NeedSignedIn,
 		"POST /api/v1/vietnam/downloads":                webserver.PermManageLibrary,
+		"POST /api/v1/vietnam/downloads/batch":          webserver.PermManageLibrary,
 		"DELETE /api/v1/vietnam/downloads/{id}":         webserver.PermManageLibrary,
 	} {
 		RoutePerms[r] = p

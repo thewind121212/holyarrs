@@ -222,3 +222,85 @@ func TestVietnamCatalogStreamAndDownload(t *testing.T) {
 		t.Fatalf("delete download status %d", rec.Code)
 	}
 }
+
+func TestVietnamBatchShowNamingAndNotify(t *testing.T) {
+	var srvURL string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/phim/lua-trang":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": true,
+				"movie": map[string]any{
+					"slug": "lua-trang",
+					"name": "Lửa Trắng",
+					"type": "series",
+					"year": 2026,
+				},
+				"episodes": []map[string]any{{
+					"server_name": "Vietsub",
+					"server_data": []map[string]any{
+						{"name": "Tập 01", "slug": "tap-01", "link_m3u8": srvURL + "/hls/ep1.m3u8"},
+						{"name": "Tập 02", "slug": "tap-02", "link_m3u8": srvURL + "/hls/ep2.m3u8"},
+					},
+				}},
+			})
+		case "/hls/ep1.m3u8", "/hls/ep2.m3u8":
+			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+			_, _ = w.Write([]byte("#EXTM3U\n#EXTINF:4.0,\nseg.ts\n#EXT-X-ENDLIST\n"))
+		case "/hls/seg.ts":
+			_, _ = w.Write([]byte("OK"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer fake.Close()
+	srvURL = fake.URL
+
+	tmpDir := t.TempDir()
+	notified := make(chan string, 4)
+	vn := &VietnamService{client: fake.Client(), kkphimBase: fake.URL, nguoncBase: fake.URL}
+	h := &Handlers{Deps: Deps{
+		UserID:  func(*http.Request) int64 { return 1 },
+		Vietnam: vn,
+		VietnamFolders: func(context.Context) ([]VietnamFolder, error) {
+			return []VietnamFolder{{ID: 2, Path: tmpDir, Kind: "show", Label: "Shows"}}, nil
+		},
+		VietnamOnDownloaded: func(dir, _ string) { notified <- dir },
+	}}
+	mux := http.NewServeMux()
+	h.vietnamRoutes(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/vietnam/downloads/batch", bytes.NewBufferString(`{"source":"kkphim","slug":"lua-trang","server":0,"all":true,"folder_id":2}`)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("batch status %d: %s", rec.Code, rec.Body.String())
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		ep1 := filepath.Join(tmpDir, "Lửa Trắng (2026)", "Season 01", "Lửa Trắng (2026) - S01E01.ts")
+		ep2 := filepath.Join(tmpDir, "Lửa Trắng (2026)", "Season 01", "Lửa Trắng (2026) - S01E02.ts")
+		if _, err1 := os.Stat(ep1); err1 == nil {
+			if _, err2 := os.Stat(ep2); err2 == nil {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	for _, want := range []string{
+		filepath.Join(tmpDir, "Lửa Trắng (2026)", "Season 01", "Lửa Trắng (2026) - S01E01.ts"),
+		filepath.Join(tmpDir, "Lửa Trắng (2026)", "Season 01", "Lửa Trắng (2026) - S01E02.ts"),
+	} {
+		if b, err := os.ReadFile(want); err != nil || string(b) != "OK" {
+			t.Fatalf("expected %s to be written, err=%v data=%q", want, err, string(b))
+		}
+	}
+	select {
+	case dir := <-notified:
+		if !strings.HasSuffix(dir, filepath.Join("Lửa Trắng (2026)", "Season 01")) {
+			t.Fatalf("unexpected notified dir: %s", dir)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected media server notification on download finish")
+	}
+}
