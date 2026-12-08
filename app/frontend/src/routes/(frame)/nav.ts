@@ -72,6 +72,7 @@ export function buildNav(input: NavInput): NavSection[] {
 			items: [
 				{ href: '/', label: t('frame.nav.home'), icon: 'home', need: null },
 				{ href: '/explore', label: t('frame.nav.explore'), icon: 'compass', need: null },
+				{ href: '/vietnam', label: t('frame.nav.vietnam'), icon: 'globe', need: null },
 				{ href: '/popular', label: t('frame.nav.newPopular'), icon: 'sparkle', need: null }
 			]
 		},

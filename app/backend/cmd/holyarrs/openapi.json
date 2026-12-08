@@ -38778,6 +38778,240 @@
         "x-holyarrs-scope": "admin"
       }
     },
+    "/api/v1/vietnam/catalog": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Catalog page"
+          }
+        },
+        "summary": "Browse or search Vietnamese movies and TV shows",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
+    "/api/v1/vietnam/downloads": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Download list and folders"
+          }
+        },
+        "summary": "List Vietnam server downloads and writable Library folders",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      },
+      "post": {
+        "responses": {
+          "202": {
+            "description": "Download job started"
+          }
+        },
+        "summary": "Start downloading a Vietnamese episode into a Library folder",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "manage_library",
+        "x-holyarrs-scope": "write"
+      }
+    },
+    "/api/v1/vietnam/downloads/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Download removed"
+          }
+        },
+        "summary": "Cancel or remove a Vietnam server download",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "manage_library",
+        "x-holyarrs-scope": "write"
+      }
+    },
+    "/api/v1/vietnam/image/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes"
+          }
+        },
+        "summary": "Proxy a Vietnamese title poster or backdrop image",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
+    "/api/v1/vietnam/stream": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Stream session"
+          }
+        },
+        "summary": "Start a same-origin HLS relay session for a Vietnamese episode",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "write"
+      }
+    },
+    "/api/v1/vietnam/stream/{id}/download": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Video stream"
+          }
+        },
+        "summary": "Download a Vietnamese video directly to the browser as a TS file",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
+    "/api/v1/vietnam/stream/{id}/manifest.m3u8": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HLS playlist"
+          }
+        },
+        "summary": "Get the rewritten HLS playlist for a Vietnam stream",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
+    "/api/v1/vietnam/stream/{id}/seg/{n}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Media segment"
+          }
+        },
+        "summary": "Proxy an HLS sub-playlist or video segment for a Vietnam stream",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
+    "/api/v1/vietnam/title/{source}/{slug}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Title details"
+          }
+        },
+        "summary": "Get details and playable episodes for a Vietnamese title",
+        "tags": [
+          "Vietnam"
+        ],
+        "x-holyarrs-part": "media",
+        "x-holyarrs-permission": "signed_in",
+        "x-holyarrs-scope": "read"
+      }
+    },
     "/api/v1/watch-services": {
       "get": {
         "description": "Lists the streaming services TMDB knows in one region (region=two-letter country code), for movies and shows together: id, name, logo and priority (TMDB's order for that region, lowest first). Cached a day. Counts against the Explore minute limit when not cached.",

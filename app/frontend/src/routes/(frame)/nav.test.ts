@@ -18,7 +18,7 @@ describe('buildNav', () => {
 	});
 	it('gives owners every section, with Requests last under Your stuff', () => {
 		expect(labels(owner)).toEqual([
-			[null, ['Home', 'Explore', 'New & Popular']],
+			[null, ['Home', 'Explore', 'Vietnam', 'New & Popular']],
 			['Library', ['Movies', 'TV shows', 'Music', 'Stats']],
 			['Your stuff', ['Calendar', 'Requests']],
 			['Activity', ['Downloads', 'History']],
@@ -36,7 +36,7 @@ describe('buildNav', () => {
 	});
 	it('hides Manage from members but keeps Home, and lets them watch their Downloads', () => {
 		expect(labels(member)).toEqual([
-			[null, ['Home', 'Explore', 'New & Popular']],
+			[null, ['Home', 'Explore', 'Vietnam', 'New & Popular']],
 			['Library', ['Movies', 'TV shows', 'Music']],
 			['Your stuff', ['Downloads', 'Calendar', 'Requests']]
 		]);

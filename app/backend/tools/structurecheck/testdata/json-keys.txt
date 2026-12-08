@@ -1,3 +1,4 @@
+APP_DOMAIN_CDN_IMAGE
 AccessToken
 Address
 AppName
@@ -86,7 +87,9 @@ actions
 active
 active_download_id
 active_downloads
+actor
 actor_name
+actors
 adaptive
 adaptiveFormats
 add
@@ -355,6 +358,7 @@ card_art
 card_logo
 cards
 cast
+casts
 cat
 categories
 category
@@ -464,6 +468,7 @@ corrected
 count
 count_install
 counter
+countries
 country
 counts
 cover
@@ -482,7 +487,10 @@ created_unix
 credits
 crew
 current
+currentPage
+current_episode
 current_name
+current_page
 cursor
 customFormatScore
 customFormats
@@ -545,6 +553,7 @@ digital
 digitalRelease
 digital_date
 dir
+director
 directors
 disabled_reason
 disagree
@@ -624,6 +633,7 @@ editions
 editions_complete
 effect
 email
+embed
 emby
 emoji
 emptied
@@ -648,6 +658,7 @@ episodeIds
 episodeNumber
 episodeRequested
 episode_count
+episode_current
 episode_default_minutes
 episode_group
 episode_group_id
@@ -865,6 +876,7 @@ has_file
 has_key
 has_more
 has_other_announce_error
+has_stream
 has_tracker_error
 has_tracker_warning
 hash
@@ -1113,6 +1125,8 @@ line
 line_asks
 lines
 link
+link_embed
+link_m3u8
 linked
 linked_from
 linked_to
@@ -1155,6 +1169,7 @@ loose_top
 lossless
 low_space_mb
 m
+m3u8
 machine_made
 machine_translated
 made
@@ -1438,6 +1453,7 @@ order
 orders
 origin
 origin_country
+origin_name
 original
 originalFilePath
 originalLanguage
@@ -1491,6 +1507,7 @@ packs
 page
 pageInfo
 pages
+paginate
 pagination
 pairs
 parameters
@@ -1594,6 +1611,7 @@ position
 posted_at
 poster
 poster_path
+poster_url
 posters
 prebuild_min_hours
 prefer
@@ -1892,6 +1910,8 @@ seen
 seen_at
 seen_complete
 seerr
+segments_done
+segments_total
 selected
 selections
 sendUpdatesToClient
@@ -1906,8 +1926,10 @@ server
 serverAbrStreamingUrl
 serverVersion
 server_admin
+server_data
 server_id
 server_kind
+server_name
 server_state
 server_url
 server_version
@@ -2132,6 +2154,7 @@ thetvdb
 thread_id
 through
 thumb
+thumb_url
 ticket
 tier
 tiles
@@ -2191,9 +2214,15 @@ torrents
 torrents_removed
 total
 totalEpisodeCount
+totalItems
+totalItemsPerPage
 totalLength
+totalPages
 total_bytes
 total_downloaded
+total_episodes
+total_items
+total_page
 total_pages
 total_plays
 total_results

@@ -187,3 +187,27 @@ export { createCalendarScroll } from './calendar-scroll.svelte.ts';
 export type { CalendarAnswer } from './calendar-scroll.svelte.ts';
 export { createPersonArt } from './person-art.svelte.ts';
 export { rowStatLines, type RowStat } from './row-stats.ts';
+export {
+	deleteVietnamDownload,
+	fetchVietnamCatalog,
+	fetchVietnamDetail,
+	fetchVietnamDownloads,
+	formatVietnamBytes,
+	startVietnamDownload,
+	startVietnamStream,
+	vietnamAssetUrl,
+	type VietnamCatalog,
+	type VietnamCategory,
+	type VietnamDetail,
+	type VietnamDownload,
+	type VietnamDownloadsAnswer,
+	type VietnamEpisode,
+	type VietnamFolder,
+	type VietnamItem,
+	type VietnamServer,
+	type VietnamSource,
+	type VietnamStreamSession
+} from './vietnam.ts';
+export { default as VietnamDownloads } from './VietnamDownloads.svelte';
+export { default as VietnamPlayer } from './VietnamPlayer.svelte';
+export { default as VietnamSheet } from './VietnamSheet.svelte';

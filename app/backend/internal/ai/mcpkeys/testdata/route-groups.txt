@@ -45,6 +45,7 @@ DELETE /api/v1/users/invites/{id} admin
 DELETE /api/v1/users/{id} admin
 DELETE /api/v1/users/{id}/media-link/{kind} admin
 DELETE /api/v1/users/{id}/sessions/{sid} admin
+DELETE /api/v1/vietnam/downloads/{id} delete
 DELETE /blocklist/bulk delete
 DELETE /blocklist/{id} delete
 DELETE /customformat/{id} delete
@@ -337,6 +338,13 @@ GET /api/v1/users/invites admin
 GET /api/v1/users/media-accounts admin
 GET /api/v1/users/{id}/avatar admin
 GET /api/v1/users/{id}/sessions admin
+GET /api/v1/vietnam/catalog see
+GET /api/v1/vietnam/downloads see
+GET /api/v1/vietnam/image/{id} see
+GET /api/v1/vietnam/stream/{id}/download see
+GET /api/v1/vietnam/stream/{id}/manifest.m3u8 see
+GET /api/v1/vietnam/stream/{id}/seg/{n} see
+GET /api/v1/vietnam/title/{source}/{slug} see
 GET /api/v1/watch-services see
 GET /api/v1/wiki/{kind}/{id} see
 GET /artist see
@@ -673,6 +681,8 @@ POST /api/v1/users/{id}/password admin
 POST /api/v1/users/{id}/sessions/end-all admin
 POST /api/v1/users/{id}/sso/unlink admin
 POST /api/v1/users/{id}/two-factor/reset admin
+POST /api/v1/vietnam/downloads add
+POST /api/v1/vietnam/stream add
 POST /command control
 POST /customformat settings
 POST /delayprofile settings

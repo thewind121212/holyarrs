@@ -294,6 +294,9 @@ func init() {
 		"GET /api/v1/titles/{id}/albums", "GET /api/v1/titles/{id}/episodes", "GET /api/v1/titles/{id}/releases",
 		"GET /api/v1/titles/{id}/rename", "GET /api/v1/titles/{id}/leftovers", "GET /api/v1/titles/{id}/versions/{vid}/relink", "GET /api/v1/titles/{id}/episode-groups", "GET /api/v1/titles/{id}/seasons", "GET /api/v1/titles/{id}/subtitles", "GET /api/v1/titles/{id}/search-outcome", "GET /api/v1/titles/{id}/points",
 		"GET /api/v1/turned-down", "GET /api/v1/users/{id}/avatar", "GET /api/v1/schedules", "GET /api/v1/app/update",
+		"GET /api/v1/vietnam/catalog", "GET /api/v1/vietnam/title/{source}/{slug}", "GET /api/v1/vietnam/image/{id}",
+		"GET /api/v1/vietnam/stream/{id}/manifest.m3u8", "GET /api/v1/vietnam/stream/{id}/seg/{n}",
+		"GET /api/v1/vietnam/stream/{id}/download", "GET /api/v1/vietnam/downloads",
 	} {
 		ReadRoutes[r] = true
 	}
@@ -311,6 +314,16 @@ func init() {
 		"PUT /api/v1/storage-groups":         webserver.PermSettings,
 		"PUT /api/v1/storage-groups/{id}":    webserver.PermSettings,
 		"DELETE /api/v1/storage-groups/{id}": webserver.PermSettings,
+		"GET /api/v1/vietnam/catalog":                   webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/title/{source}/{slug}":     webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/image/{id}":                webserver.NeedSignedIn,
+		"POST /api/v1/vietnam/stream":                   webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/stream/{id}/manifest.m3u8": webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/stream/{id}/seg/{n}":       webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/stream/{id}/download":      webserver.NeedSignedIn,
+		"GET /api/v1/vietnam/downloads":                 webserver.NeedSignedIn,
+		"POST /api/v1/vietnam/downloads":                webserver.PermManageLibrary,
+		"DELETE /api/v1/vietnam/downloads/{id}":         webserver.PermManageLibrary,
 	} {
 		RoutePerms[r] = p
 	}

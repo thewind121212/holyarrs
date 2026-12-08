@@ -83,6 +83,10 @@ type Deps struct {
 	Strip StripBrowse
 	// AwardWinners are the titles of kind that won a major award.
 	AwardWinners func(ctx context.Context, kind string) (map[string]bool, bool)
+	// Vietnam serves the Vietnamese movie catalog, stream relay and downloads.
+	Vietnam *VietnamService
+	// VietnamFolders lists writable movie and show Library folders.
+	VietnamFolders func(ctx context.Context) ([]VietnamFolder, error)
 }
 
 // ServiceTopFetch reads one region's per-service top lists.
@@ -97,8 +101,9 @@ type Lister interface {
 // zero-value ready, so &Handlers{Deps: d} works.
 type Handlers struct {
 	Deps
-	genreRows GenreRowCache
-	waiting   waitingShows
+	genreRows      GenreRowCache
+	waiting        waitingShows
+	vietnamDefault VietnamService
 }
 
 // ItemView is one discover item with what the Library knows of it.
@@ -149,6 +154,7 @@ func (h *Handlers) Routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/explore/browse/section", h.searchBrowseSection)
 	m.HandleFunc("GET /api/v1/explore/browse/category", h.searchBrowseCategory)
 	h.HiddenRoutes(m)
+	h.vietnamRoutes(m)
 }
 
 // TokenRoutes registers the Trakt VIP token setting (api registers it only

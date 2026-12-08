@@ -300,12 +300,13 @@
 		const add = (href: string, label: string, icon: Tab['icon']) => list.push({ href: to(href), label, icon, current: href === '/' ? path === '/' : path === href || path.startsWith(href + '/') });
 		add('/', t('frame.nav.home'), 'home');
 		add('/explore', t('frame.nav.explore'), 'compass');
+		add('/vietnam', t('frame.nav.vietnam'), 'globe');
 		add('/library', t('frame.nav.library'), 'library');
 		add('/search', t('frame.layout.search'), 'search');
 		if (!manager && allowed('wishlist') && !offPartName(partsNow.answer, '/requests')) {
 			list.push({ href: to('/requests'), label: t('frame.nav.requests'), icon: 'requests', current: path.startsWith('/requests'), badge: inbox.unread || undefined });
 		}
-		const tabbed = ['/', '/explore', '/library', '/search', '/requests'];
+		const tabbed = ['/', '/explore', '/vietnam', '/library', '/search', '/requests'];
 		const elsewhere = !tabbed.some((h) => (h === '/' ? path === '/' : path === h || path.startsWith(h + '/')));
 		list.push({ label: manager ? t('frame.nav.manage') : t('frame.layout.more'), icon: manager ? 'inbox' : 'more', current: elsewhere, dot: tabReasons.length > 0, onclick: () => (moreOpen = true) });
 		return list;
