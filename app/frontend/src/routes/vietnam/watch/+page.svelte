@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
@@ -151,12 +152,13 @@
 		let cancelled = false;
 		streamLoading = true;
 		streamErr = '';
-		const saved = epProgress[epKey(srv, ep)];
+		const src = d.source || untrack(() => sourceParam);
+		const saved = untrack(() => epProgress[epKey(srv, ep)]);
 		const resume = saved && saved.time > 5 && (!saved.duration || saved.time < saved.duration - 20) ? saved.time : 0;
 		savedAtTime = resume;
 
 		void startVietnamStream({
-			source: d.source || sourceParam,
+			source: src,
 			slug: d.slug,
 			server: srv,
 			episode: ep
@@ -166,7 +168,7 @@
 				startTime = resume;
 				session = s;
 				const entry: VietnamHistoryItem = {
-					source: d.source || sourceParam,
+					source: src,
 					slug: d.slug,
 					name: d.name,
 					kind: d.kind,
@@ -180,7 +182,7 @@
 					duration: saved?.duration ?? 0,
 					updatedAt: Date.now()
 				};
-				epProgress = { ...epProgress, [epKey(srv, ep)]: entry };
+				epProgress = { ...untrack(() => epProgress), [epKey(srv, ep)]: entry };
 				syncVietnamHistory(entry);
 			})
 			.catch((e) => {

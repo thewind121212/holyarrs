@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
 	import { vietnamAssetUrl, type VietnamStreamSession } from './vietnam.ts';
 	import {
@@ -344,7 +344,7 @@
 	$effect(() => {
 		const cur = session;
 		const el = video;
-		const resumeAt = startTime > 5 ? Math.floor(startTime) : 0;
+		const resumeAt = untrack(() => (startTime > 5 ? Math.floor(startTime) : 0));
 		playError = '';
 		levels = [];
 		selectedLevel = -1;
@@ -364,9 +364,11 @@
 		}
 		if (!cur || !el) return;
 
-		el.volume = volume;
-		el.muted = muted;
-		el.playbackRate = playbackRate;
+		untrack(() => {
+			el.volume = volume;
+			el.muted = muted;
+			el.playbackRate = playbackRate;
+		});
 
 		let stopped = false;
 		let handle: VietnamHLSHandle | null = null;
