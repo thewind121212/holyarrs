@@ -198,6 +198,7 @@ export {
 	vietnamAssetUrl,
 	vietnamTitleHref,
 	vietnamToExploreCard,
+	vietnamWatchHref,
 	type VietnamCatalog,
 	type VietnamCategory,
 	type VietnamDetail,
@@ -208,6 +209,15 @@ export {
 	type VietnamSource,
 	type VietnamStreamSession
 } from './vietnam.ts';
+export {
+	attachVietnamHLS,
+	formatVietnamResolution,
+	vietnamResTier,
+	type VietnamHLSHandle,
+	type VietnamHLSOptions,
+	type VietnamQualityLevel,
+	type VietnamResolutionInfo
+} from './vietnam-hls.ts';
 export { default as VietnamContinue } from './VietnamContinue.svelte';
 export { default as VietnamGrid } from './VietnamGrid.svelte';
 export { default as VietnamPlayer } from './VietnamPlayer.svelte';

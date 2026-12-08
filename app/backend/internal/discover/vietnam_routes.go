@@ -111,11 +111,20 @@ func (h *Handlers) vietnamStartStream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if ep.m3u8URL == "" {
+	m3u8 := ep.m3u8URL
+	referer := ""
+	if m3u8 == "" && ep.embedURL != "" {
+		resolved, ref, err := h.vietnam().resolveEmbedM3U8(r.Context(), ep.embedURL)
+		if err == nil && resolved != "" {
+			m3u8 = resolved
+			referer = ref
+		}
+	}
+	if m3u8 == "" {
 		webserver.Fail(w, http.StatusUnprocessableEntity, "No direct HD stream is available for this episode.")
 		return
 	}
-	id := h.vietnam().relay.register(h.vietnamUserID(r), det.Name, ep.Name, det.Year, ep.m3u8URL)
+	id := h.vietnam().relay.register(h.vietnamUserID(r), det.Name, ep.Name, det.Year, m3u8, referer)
 	webserver.WriteJSON(w, http.StatusOK, map[string]any{
 		"id":           id,
 		"title":        det.Name,
@@ -155,6 +164,9 @@ func (h *Handlers) vietnamStreamSegment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0")
+	if st.referer != "" {
+		req.Header.Set("Referer", st.referer)
+	}
 	resp, err := h.vietnam().streamClient().Do(req)
 	if err != nil {
 		webserver.Fail(w, http.StatusBadGateway, "Could not fetch stream segment.")
@@ -188,7 +200,7 @@ func (h *Handlers) vietnamStreamSegment(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handlers) serveVietnamPlaylist(w http.ResponseWriter, r *http.Request, st *vnRelayStream, target string) {
-	body, finalURL, err := h.vietnam().fetchPlaylist(r.Context(), target)
+	body, finalURL, err := h.vietnam().fetchPlaylist(r.Context(), target, st.referer)
 	if err != nil {
 		webserver.Fail(w, http.StatusBadGateway, "Could not load HLS playlist.")
 		return

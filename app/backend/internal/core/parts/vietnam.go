@@ -12,4 +12,5 @@ func init() {
 		routeOwners[r] = Media
 	}
 	screenOwners["/vietnam"] = Media
+	screenOwners["/vietnam/watch"] = Media
 }

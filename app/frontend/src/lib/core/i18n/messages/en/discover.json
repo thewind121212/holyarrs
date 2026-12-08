@@ -878,5 +878,9 @@
 	"discover.vietnam.doneSelecting": "Done",
 	"discover.vietnam.downloadAll": "Download all ({n})",
 	"discover.vietnam.saveSelected": "Save {n} selected",
-	"discover.vietnam.batchSavedToast": "Queued {n} episodes of {name} to server"
+	"discover.vietnam.batchSavedToast": "Queued {n} episodes of {name} to server",
+	"discover.vietnam.sourceVSMov": "VSMOV",
+	"discover.vietnam.backToVietnam": "Vietnam",
+	"discover.vietnam.qualityAuto": "Auto",
+	"discover.vietnam.qualityLabel": "Quality"
 }

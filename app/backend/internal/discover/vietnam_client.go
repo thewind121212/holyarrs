@@ -106,6 +106,7 @@ type VietnamService struct {
 	client       *http.Client
 	kkphimBase   string
 	nguoncBase   string
+	vsmovBase    string
 	catalogCache map[string]vnCachedCatalog
 	detailCache  map[string]vnCachedDetail
 	images       vnImageCache
@@ -295,12 +296,17 @@ func (s *VietnamService) Catalog(ctx context.Context, source, category, query st
 	switch source {
 	case vietnamSourceNguonC:
 		cat, err = s.fetchNguonCCatalog(ctx, category, query, year, page)
+	case vietnamSourceVSMov:
+		cat, err = s.fetchVSMovCatalog(ctx, category, query, year, page)
 	case vietnamSourceKKPhim:
 		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
 	default:
 		cat, err = s.fetchKKPhimCatalog(ctx, category, query, year, page)
 		if err != nil {
 			cat, err = s.fetchNguonCCatalog(ctx, category, query, year, page)
+		}
+		if err != nil {
+			cat, err = s.fetchVSMovCatalog(ctx, category, query, year, page)
 		}
 	}
 	if err != nil {
@@ -348,7 +354,8 @@ func (s *VietnamService) Detail(ctx context.Context, source, slug string) (Vietn
 		det VietnamDetail
 		err error
 	)
-	if source == vietnamSourceNguonC {
+	switch source {
+	case vietnamSourceNguonC:
 		det, err = s.fetchNguonCDetail(ctx, slug)
 		if err == nil && !vnDetailHasStream(det) {
 			// NguonC often provides embed links only; check KKPhim for matching HLS streams.
@@ -356,7 +363,9 @@ func (s *VietnamService) Detail(ctx context.Context, source, slug string) (Vietn
 				det.Servers = kk.Servers
 			}
 		}
-	} else {
+	case vietnamSourceVSMov:
+		det, err = s.fetchVSMovDetail(ctx, slug)
+	default:
 		det, err = s.fetchKKPhimDetail(ctx, slug)
 	}
 	if err != nil {
@@ -394,6 +403,8 @@ func normalizeVNSource(s string) string {
 		return vietnamSourceKKPhim
 	case vietnamSourceNguonC:
 		return vietnamSourceNguonC
+	case vietnamSourceVSMov:
+		return vietnamSourceVSMov
 	default:
 		return vietnamSourceAuto
 	}

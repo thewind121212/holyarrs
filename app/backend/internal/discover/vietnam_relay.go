@@ -38,6 +38,7 @@ type vnRelayStream struct {
 	episode  string
 	year     int
 	manifest string
+	referer  string
 	expires  time.Time
 	last     time.Time
 	mu       sync.Mutex
@@ -53,7 +54,7 @@ type vnRelay struct {
 	byKey   map[string]string
 }
 
-func (r *vnRelay) register(user int64, title, episode string, year int, manifest string) string {
+func (r *vnRelay) register(user int64, title, episode string, year int, manifest, referer string) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.streams == nil {
@@ -66,7 +67,7 @@ func (r *vnRelay) register(user int64, title, episode string, year int, manifest
 			delete(r.streams, id)
 		}
 	}
-	key := fmt.Sprintf("%d|%s", user, manifest)
+	key := fmt.Sprintf("%d|%s|%s", user, manifest, referer)
 	if id, ok := r.byKey[key]; ok {
 		if st, ok2 := r.streams[id]; ok2 && now.Before(st.expires) {
 			st.last = now
@@ -94,6 +95,7 @@ func (r *vnRelay) register(user int64, title, episode string, year int, manifest
 		episode:  episode,
 		year:     year,
 		manifest: manifest,
+		referer:  referer,
 		expires:  now.Add(vnRelayTTL),
 		last:     now,
 		addrs:    map[int]*list.Element{},
@@ -223,12 +225,15 @@ func vnRewritePlaylist(baseURL string, body []byte, segURL func(abs string) stri
 	return out.Bytes()
 }
 
-func (s *VietnamService) fetchPlaylist(ctx context.Context, targetURL string) ([]byte, string, error) {
+func (s *VietnamService) fetchPlaylist(ctx context.Context, targetURL, referer string) ([]byte, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return nil, "", err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0")
+	if referer != "" {
+		req.Header.Set("Referer", referer)
+	}
 	resp, err := s.httpClient().Do(req)
 	if err != nil {
 		return nil, "", err

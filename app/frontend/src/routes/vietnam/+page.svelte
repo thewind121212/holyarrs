@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
 	import { message } from '#lib/core/api.ts';
-	import { toasts } from '#lib/core/toasts.svelte.ts';
 	import { QuickAsk } from '#lib/requests/index.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -11,20 +11,17 @@
 		fetchVietnamDetail,
 		readVietnamHistory,
 		removeVietnamHistory,
-		saveVietnamHistory,
-		startVietnamStream,
 		vietnamToExploreCard,
+		vietnamWatchHref,
 		VietnamContinue,
 		VietnamGrid,
-		VietnamPlayer,
 		VietnamSheet,
 		type VietnamCatalog,
 		type VietnamCategory,
 		type VietnamDetail,
 		type VietnamHistoryItem,
 		type VietnamItem,
-		type VietnamSource,
-		type VietnamStreamSession
+		type VietnamSource
 	} from '#lib/discover/index.ts';
 
 	let flow: ReturnType<typeof QuickAsk> | undefined = $state();
@@ -48,16 +45,9 @@
 	let detailErr = $state('');
 	let serverIdx = $state(0);
 	let episodeIdx = $state(0);
-	let busyWatch = $state(false);
 
 	let history = $state<VietnamHistoryItem[]>([]);
-	let playerSession = $state<VietnamStreamSession | null>(null);
-	let playerStartTime = $state(0);
-	let playerSwitching = $state(false);
 
-	const activeEpisodes = $derived(detail?.servers?.[serverIdx]?.episodes ?? []);
-	const hasPrevEp = $derived(episodeIdx > 0 && !!activeEpisodes[episodeIdx - 1]?.has_stream);
-	const hasNextEp = $derived(episodeIdx + 1 < activeEpisodes.length && !!activeEpisodes[episodeIdx + 1]?.has_stream);
 	const activeCard = $derived.by(() => {
 		const cur = detail ?? pickedItem;
 		return cur ? vietnamToExploreCard(cur) : null;
@@ -77,6 +67,7 @@
 	const sources: { id: VietnamSource; key: string }[] = [
 		{ id: 'auto', key: 'discover.vietnam.sourceAuto' },
 		{ id: 'kkphim', key: 'discover.vietnam.sourceKKPhim' },
+		{ id: 'vsmov', key: 'discover.vietnam.sourceVSMov' },
 		{ id: 'nguonc', key: 'discover.vietnam.sourceNguonC' }
 	];
 
@@ -161,51 +152,18 @@
 		}
 	}
 
-	async function watchEpisode(epIndex: number, resumeSeconds = 0) {
+	function watchSelected() {
 		const target = detail ?? pickedItem;
 		if (!target) return;
-		busyWatch = true;
-		playerSwitching = true;
-		try {
-			const s = await startVietnamStream({
+		sheetOpen = false;
+		void goto(
+			vietnamWatchHref({
 				source: target.source || 'kkphim',
 				slug: target.slug,
 				server: serverIdx,
-				episode: epIndex
-			});
-			episodeIdx = epIndex;
-			playerStartTime = resumeSeconds;
-			sheetOpen = false;
-			playerSession = s;
-			history = saveVietnamHistory({
-				source: target.source || 'kkphim',
-				slug: target.slug,
-				name: target.name,
-				kind: target.kind,
-				tmdb_id: target.tmdb_id,
-				year: target.year,
-				poster: target.backdrop || target.poster,
-				serverIdx,
-				episodeIdx: epIndex,
-				episodeName: s.episode,
-				time: resumeSeconds,
-				duration: 0,
-				updatedAt: Date.now()
-			});
-		} catch (e) {
-			toasts.push(message(e) || t('discover.vietnam.noStream'), 'fail');
-		} finally {
-			busyWatch = false;
-			playerSwitching = false;
-		}
-	}
-
-	async function watchSelected() {
-		const target = detail ?? pickedItem;
-		if (!target) return;
-		const saved = history.find((h) => h.source === (target.source || 'kkphim') && h.slug === target.slug && h.serverIdx === serverIdx && h.episodeIdx === episodeIdx);
-		const resume = saved && saved.time > 5 && (!saved.duration || saved.time < saved.duration - 20) ? saved.time : 0;
-		await watchEpisode(episodeIdx, resume);
+				ep: episodeIdx
+			})
+		);
 	}
 
 	async function openNativeFlow() {
@@ -214,47 +172,15 @@
 		await flow.open(activeCard, nativeAction);
 	}
 
-	async function resumeHistoryItem(item: VietnamHistoryItem) {
-		pickedItem = {
-			slug: item.slug,
-			source: item.source,
-			name: item.name,
-			origin_name: item.name,
-			kind: item.kind,
-			tmdb_id: item.tmdb_id,
-			year: item.year,
-			poster: item.poster,
-			backdrop: item.poster
-		};
-		serverIdx = item.serverIdx;
-		episodeIdx = item.episodeIdx;
-		try {
-			detail = await fetchVietnamDetail(item.source || 'kkphim', item.slug);
-		} catch {
-			detail = null;
-		}
-		const resume = item.time > 5 && (!item.duration || item.time < item.duration - 20) ? item.time : 0;
-		await watchEpisode(item.episodeIdx, resume);
-	}
-
-	function recordProgress(time: number, duration: number) {
-		const target = detail ?? pickedItem;
-		if (!target || !playerSession) return;
-		history = saveVietnamHistory({
-			source: target.source || 'kkphim',
-			slug: target.slug,
-			name: target.name,
-			kind: target.kind,
-			tmdb_id: target.tmdb_id,
-			year: target.year,
-			poster: target.backdrop || target.poster,
-			serverIdx,
-			episodeIdx,
-			episodeName: playerSession.episode,
-			time,
-			duration,
-			updatedAt: Date.now()
-		});
+	function resumeHistoryItem(item: VietnamHistoryItem) {
+		void goto(
+			vietnamWatchHref({
+				source: item.source || 'kkphim',
+				slug: item.slug,
+				server: item.serverIdx,
+				ep: item.episodeIdx
+			})
+		);
 	}
 
 	onMount(() => {
@@ -336,7 +262,7 @@
 	{#if !activeQuery}
 		<VietnamContinue
 			items={history}
-			onresume={(it) => void resumeHistoryItem(it)}
+			onresume={(it) => resumeHistoryItem(it)}
 			onremove={(it) => (history = removeVietnamHistory(it.source, it.slug))}
 		/>
 	{/if}
@@ -358,30 +284,13 @@
 	loading={detailLoading}
 	error={detailErr}
 	{nativeAction}
-	{busyWatch}
 	bind:serverIdx
 	bind:episodeIdx
-	onwatch={() => void watchSelected()}
+	onwatch={() => watchSelected()}
 	onnative={() => void openNativeFlow()}
 	onretry={() => {
 		if (pickedItem) void loadDetail(pickedItem);
 	}}
-/>
-
-<VietnamPlayer
-	session={playerSession}
-	startTime={playerStartTime}
-	hasPrev={hasPrevEp}
-	hasNext={hasNextEp}
-	switching={playerSwitching}
-	onclose={() => (playerSession = null)}
-	onprev={() => {
-		if (hasPrevEp) void watchEpisode(episodeIdx - 1, 0);
-	}}
-	onnext={() => {
-		if (hasNextEp) void watchEpisode(episodeIdx + 1, 0);
-	}}
-	onprogress={(tm, dur) => recordProgress(tm, dur)}
 />
 
 <QuickAsk bind:this={flow} />

@@ -878,5 +878,9 @@
 	"discover.vietnam.addToLibrary": "Thêm vào Thư viện",
 	"discover.vietnam.requestTitle": "Yêu cầu phim",
 	"discover.vietnam.openTitlePage": "Trang chi tiết",
-	"discover.vietnam.searchInApp": "Tìm trong HolyArrs"
+	"discover.vietnam.searchInApp": "Tìm trong HolyArrs",
+	"discover.vietnam.sourceVSMov": "VSMOV",
+	"discover.vietnam.backToVietnam": "Phim Việt Nam",
+	"discover.vietnam.qualityAuto": "Tự động",
+	"discover.vietnam.qualityLabel": "Chất lượng"
 }

@@ -2,7 +2,7 @@ import { api } from '#lib/core/api.ts';
 import { to } from '#lib/core/paths.ts';
 import type { ExploreCard } from '#lib/ui/title-cards.ts';
 
-export type VietnamSource = 'auto' | 'kkphim' | 'nguonc';
+export type VietnamSource = 'auto' | 'kkphim' | 'nguonc' | 'vsmov';
 export type VietnamCategory = 'theater' | 'shows' | 'movies' | 'all' | 'latest';
 
 export interface VietnamItem {
@@ -96,6 +96,15 @@ export function vietnamToExploreCard(item: Pick<VietnamItem, 'tmdb_id' | 'kind' 
 		ref: `tmdb:${item.tmdb_id}`,
 		badges: []
 	};
+}
+
+export function vietnamWatchHref(params: { source?: string; slug: string; server?: number; ep?: number }): string {
+	const qs = new URLSearchParams();
+	qs.set('source', params.source || 'kkphim');
+	qs.set('slug', params.slug);
+	if (params.server && params.server > 0) qs.set('server', String(params.server));
+	if (params.ep && params.ep > 0) qs.set('ep', String(params.ep));
+	return to(`/vietnam/watch?${qs.toString()}`);
 }
 
 export function vietnamTitleHref(item: Pick<VietnamItem, 'tmdb_id' | 'kind' | 'name' | 'origin_name'>): string {
