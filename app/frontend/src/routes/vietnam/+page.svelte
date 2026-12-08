@@ -57,12 +57,11 @@
 		{ id: 'movies', key: 'discover.vietnam.catMovies' },
 		{ id: 'shows', key: 'discover.vietnam.catShows' },
 		{ id: 'classics', key: 'discover.vietnam.catClassics' },
-		{ id: 'classics2000', key: 'discover.vietnam.catClassics2000' },
 		{ id: 'all', key: 'discover.vietnam.catAll' },
 		{ id: 'latest', key: 'discover.vietnam.catLatest' }
 	];
 
-	const isClassicTab = $derived(category === 'classics' || category === 'classics2000');
+	const isClassicTab = $derived(category === 'classics');
 
 	const years = [0, 2026, 2025, 2024, 2023];
 
@@ -84,7 +83,7 @@
 
 	function pickCategory(next: VietnamCategory) {
 		category = next;
-		if (next === 'classics' || next === 'classics2000') {
+		if (next === 'classics') {
 			year = 0;
 		}
 		activeQuery = '';

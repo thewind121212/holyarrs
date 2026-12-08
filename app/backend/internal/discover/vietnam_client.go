@@ -379,7 +379,9 @@ func normalizeVNCategory(c string) string {
 	switch strings.ToLower(strings.TrimSpace(c)) {
 	case "theater", "cinema", "movies":
 		return "movies"
-	case "shows", "latest", "all", "classics", "classics2000":
+	case "classics", "classics2000":
+		return "classics"
+	case "shows", "latest", "all":
 		return strings.ToLower(strings.TrimSpace(c))
 	default:
 		return "movies"

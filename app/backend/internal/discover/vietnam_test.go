@@ -510,11 +510,8 @@ func TestVietnamClassicsFilter(t *testing.T) {
 		t.Fatalf("expected 3 classics < 2010 sorted desc, got %+v", cat2010.Items)
 	}
 
-	cat2000, err := vn.Catalog(t.Context(), "auto", "classics2000", "", 0, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cat2000.Items) != 2 || cat2000.Items[0].Year != 1980 || cat2000.Items[1].Year != 1959 {
-		t.Fatalf("expected 2 classics < 2000 sorted desc, got %+v", cat2000.Items)
+	seedDet, err := vn.Detail(t.Context(), "classic", "thang-bom")
+	if err != nil || seedDet.Name != "Thằng Bờm" || seedDet.Year != 1987 {
+		t.Fatalf("expected classic seed fallback detail, got err=%v det=%+v", err, seedDet)
 	}
 }

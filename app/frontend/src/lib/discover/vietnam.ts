@@ -3,7 +3,7 @@ import { to } from '#lib/core/paths.ts';
 import type { ExploreCard } from '#lib/ui/title-cards.ts';
 
 export type VietnamSource = 'auto' | 'kkphim' | 'nguonc' | 'vsmov';
-export type VietnamCategory = 'movies' | 'shows' | 'classics' | 'classics2000' | 'all' | 'latest';
+export type VietnamCategory = 'movies' | 'shows' | 'classics' | 'all' | 'latest';
 
 export interface VietnamItem {
 	slug: string;

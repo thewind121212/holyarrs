@@ -99,12 +99,12 @@ func (s *VietnamService) getMergedPool(ctx context.Context, category string, yea
 				job{priority: 3, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "movies", "", year, pg) }},
 			)
 		}
-	} else if category == "classics" || category == "classics2000" {
+	} else if category == "classics" {
 		// KKPhim oldest-first pages 1..4 cover Vietnamese classics from 1959 through 2009.
 		for p := 1; p <= 4; p++ {
 			pg := p
 			jobs = append(jobs,
-				job{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, category, "", year, pg) }},
+				job{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "classics", "", year, pg) }},
 			)
 		}
 		for p := 1; p <= 2; p++ {
@@ -114,6 +114,13 @@ func (s *VietnamService) getMergedPool(ctx context.Context, category string, yea
 				job{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "all", "", year, pg) }},
 			)
 		}
+		jobs = append(jobs, job{
+			priority: 3,
+			fn: func(c context.Context) (VietnamCatalog, error) {
+				extra := s.fetchClassicSupplemental(c)
+				return VietnamCatalog{Source: vietnamSourceClassic, Category: "classics", Page: 1, TotalPages: 1, TotalItems: len(extra), Items: extra}, nil
+			},
+		})
 	} else {
 		for p := 1; p <= vietnamPoolPages; p++ {
 			pg := p
@@ -381,6 +388,9 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 		}
 	}
 	if primaryIdx < 0 {
+		if seedDet, ok := vnLookupClassicSeedDetail(slug); ok {
+			return seedDet, nil
+		}
 		for i := range order {
 			if out[i].err != nil {
 				return VietnamDetail{}, out[i].err
