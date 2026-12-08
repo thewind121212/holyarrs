@@ -108,6 +108,7 @@ type VietnamService struct {
 	nguoncBase   string
 	vsmovBase    string
 	catalogCache map[string]vnCachedCatalog
+	poolCache    map[string]vnMergedPool
 	detailCache  map[string]vnCachedDetail
 	images       vnImageCache
 	relay        vnRelay
@@ -309,9 +310,7 @@ func (s *VietnamService) Catalog(ctx context.Context, source, category, query st
 	if cat.Items == nil {
 		cat.Items = []VietnamItem{}
 	}
-	if query == "" && category != "latest" {
-		vnSortNewestFirst(cat.Items)
-	}
+	vnSortNewestFirst(cat.Items)
 	s.mu.Lock()
 	if s.catalogCache == nil {
 		s.catalogCache = map[string]vnCachedCatalog{}

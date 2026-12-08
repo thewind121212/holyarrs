@@ -461,6 +461,11 @@ func TestVietnamMergedSourcesAndMovies(t *testing.T) {
 	if cat.Items[0].Slug != "tho-oi" || cat.Items[0].Source != "kkphim" {
 		t.Fatalf("expected theater hit tho-oi first from kkphim, got %+v", cat.Items[0])
 	}
+	for i := 1; i < len(cat.Items); i++ {
+		if cat.Items[i].Year > cat.Items[i-1].Year {
+			t.Fatalf("expected descending year order, got %d before %d: %+v", cat.Items[i-1].Year, cat.Items[i].Year, cat.Items)
+		}
+	}
 
 	det, err := vn.Detail(t.Context(), "kkphim", "tho-oi")
 	if err != nil {

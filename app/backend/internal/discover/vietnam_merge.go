@@ -2,80 +2,257 @@ package discover
 
 import (
 	"context"
+	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const vietnamMergeTimeout = 7 * time.Second
+const (
+	vietnamMergeTimeout = 7 * time.Second
+	vietnamPageSize     = 24
+	vietnamPoolPages    = 3
+)
+
+type vnMergedPool struct {
+	items      []VietnamItem
+	maxPages   int
+	totalItems int
+	at         time.Time
+}
 
 func (s *VietnamService) fetchMergedCatalog(ctx context.Context, category, query string, year, page int) (VietnamCatalog, error) {
+	if query != "" {
+		return s.fetchMergedPage(ctx, category, query, year, page)
+	}
+	pool, err := s.getMergedPool(ctx, category, year)
+	if err != nil {
+		return VietnamCatalog{}, err
+	}
+	totalPoolPages := (len(pool.items) + vietnamPageSize - 1) / vietnamPageSize
+	if totalPoolPages < 1 {
+		totalPoolPages = 1
+	}
+	// Serve clean 24-card pages sorted strictly by year descending from the merged pool.
+	if page <= totalPoolPages {
+		start := (page - 1) * vietnamPageSize
+		end := start + vietnamPageSize
+		if start > len(pool.items) {
+			start = len(pool.items)
+		}
+		if end > len(pool.items) {
+			end = len(pool.items)
+		}
+		slice := make([]VietnamItem, end-start)
+		copy(slice, pool.items[start:end])
+		totalPages := totalPoolPages
+		if pool.maxPages > totalPages {
+			totalPages = pool.maxPages
+		}
+		totalItems := pool.totalItems
+		if len(pool.items) > totalItems {
+			totalItems = len(pool.items)
+		}
+		return VietnamCatalog{
+			Source:     vietnamSourceAuto,
+			Category:   category,
+			Page:       page,
+			TotalPages: totalPages,
+			TotalItems: totalItems,
+			Items:      slice,
+		}, nil
+	}
+	// Beyond the cached top pool, continue paging upstream cleanly sorted by year descending.
+	return s.fetchMergedPage(ctx, category, "", year, page)
+}
+
+func (s *VietnamService) getMergedPool(ctx context.Context, category string, year int) (vnMergedPool, error) {
+	key := fmt.Sprintf("pool|%s|%d", category, year)
+	s.mu.Lock()
+	if s.poolCache != nil {
+		if hit, ok := s.poolCache[key]; ok && time.Since(hit.at) < vietnamCatalogTTL {
+			s.mu.Unlock()
+			return hit, nil
+		}
+	}
+	s.mu.Unlock()
+
 	mctx, cancel := context.WithTimeout(ctx, vietnamMergeTimeout)
 	defer cancel()
 
 	type job struct {
-		fn func(context.Context) (VietnamCatalog, error)
+		priority int
+		fn       func(context.Context) (VietnamCatalog, error)
 	}
 
 	var jobs []job
-	if query == "" && category == "movies" {
-		// Merge Vietnamese theater releases and movies across all sources, prioritizing theater hits first.
-		jobs = []job{
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "theater", "", year, page) }},
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "movies", "", year, page) }},
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, "movies", "", year, page) }},
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "movies", "", year, page) }},
+	if category == "movies" {
+		// Fetch top pages of theater releases + movies across all sources so newest years are complete on page 1.
+		for p := 1; p <= vietnamPoolPages; p++ {
+			pg := p
+			jobs = append(jobs,
+				job{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "theater", "", year, pg) }},
+				job{priority: 1, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "movies", "", year, pg) }},
+				job{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, "movies", "", year, pg) }},
+				job{priority: 3, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "movies", "", year, pg) }},
+			)
 		}
 	} else {
-		jobs = []job{
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, category, query, year, page) }},
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, category, query, year, page) }},
-			{fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, category, query, year, page) }},
+		for p := 1; p <= vietnamPoolPages; p++ {
+			pg := p
+			jobs = append(jobs,
+				job{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, category, "", year, pg) }},
+				job{priority: 1, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, category, "", year, pg) }},
+				job{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, category, "", year, pg) }},
+			)
 		}
 	}
 
-	type result struct {
-		cat VietnamCatalog
-		err error
+	type rankedResult struct {
+		priority int
+		cat      VietnamCatalog
+		err      error
 	}
-	results := make([]result, len(jobs))
+	results := make([]rankedResult, len(jobs))
 	var wg sync.WaitGroup
 	for i, j := range jobs {
 		wg.Add(1)
-		go func(idx int, fn func(context.Context) (VietnamCatalog, error)) {
+		go func(idx int, jb job) {
 			defer wg.Done()
-			c, e := fn(mctx)
-			results[idx] = result{cat: c, err: e}
-		}(i, j.fn)
+			c, e := jb.fn(mctx)
+			results[idx] = rankedResult{priority: jb.priority, cat: c, err: e}
+		}(i, j)
 	}
 	wg.Wait()
 
+	// Process higher-priority sources first so KKPhim Theater / Movies own deduplicated slugs.
+	sort.SliceStable(results, func(i, j int) bool {
+		return results[i].priority < results[j].priority
+	})
+
+	items, maxPages, totalItems, okCount, firstErr := vnMergeCatalogResults(func(yield func(VietnamCatalog, error, int)) {
+		for _, r := range results {
+			yield(r.cat, r.err, r.priority)
+		}
+	})
+	if okCount == 0 {
+		return vnMergedPool{}, firstErr
+	}
+
+	pool := vnMergedPool{
+		items:      items,
+		maxPages:   maxPages,
+		totalItems: totalItems,
+		at:         time.Now(),
+	}
+	s.mu.Lock()
+	if s.poolCache == nil {
+		s.poolCache = map[string]vnMergedPool{}
+	}
+	if len(s.poolCache) > 32 {
+		clear(s.poolCache)
+	}
+	s.poolCache[key] = pool
+	s.mu.Unlock()
+	return pool, nil
+}
+
+func (s *VietnamService) fetchMergedPage(ctx context.Context, category, query string, year, page int) (VietnamCatalog, error) {
+	mctx, cancel := context.WithTimeout(ctx, vietnamMergeTimeout)
+	defer cancel()
+
+	type job struct {
+		priority int
+		fn       func(context.Context) (VietnamCatalog, error)
+	}
+	var jobs []job
+	if query == "" && category == "movies" {
+		jobs = []job{
+			{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "theater", "", year, page) }},
+			{priority: 1, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, "movies", "", year, page) }},
+			{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, "movies", "", year, page) }},
+			{priority: 3, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, "movies", "", year, page) }},
+		}
+	} else {
+		jobs = []job{
+			{priority: 0, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchKKPhimCatalog(c, category, query, year, page) }},
+			{priority: 1, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchVSMovCatalog(c, category, query, year, page) }},
+			{priority: 2, fn: func(c context.Context) (VietnamCatalog, error) { return s.fetchNguonCCatalog(c, category, query, year, page) }},
+		}
+	}
+
+	type rankedResult struct {
+		priority int
+		cat      VietnamCatalog
+		err      error
+	}
+	results := make([]rankedResult, len(jobs))
+	var wg sync.WaitGroup
+	for i, j := range jobs {
+		wg.Add(1)
+		go func(idx int, jb job) {
+			defer wg.Done()
+			c, e := jb.fn(mctx)
+			results[idx] = rankedResult{priority: jb.priority, cat: c, err: e}
+		}(i, j)
+	}
+	wg.Wait()
+
+	items, maxPages, totalItems, okCount, firstErr := vnMergeCatalogResults(func(yield func(VietnamCatalog, error, int)) {
+		for _, r := range results {
+			yield(r.cat, r.err, r.priority)
+		}
+	})
+	if okCount == 0 {
+		return VietnamCatalog{}, firstErr
+	}
+	if len(items) > totalItems {
+		totalItems = len(items)
+	}
+	return VietnamCatalog{
+		Source:     vietnamSourceAuto,
+		Category:   category,
+		Query:      query,
+		Page:       page,
+		TotalPages: maxPages,
+		TotalItems: totalItems,
+		Items:      items,
+	}, nil
+}
+
+type vnScoredItem struct {
+	item     VietnamItem
+	priority int
+}
+
+func vnMergeCatalogResults(iter func(yield func(VietnamCatalog, error, int))) ([]VietnamItem, int, int, int, error) {
 	var (
 		okCount    int
 		firstErr   error
 		maxPages   = 1
 		totalItems int
-		merged     []VietnamItem
+		merged     []vnScoredItem
 		bySlug     = map[string]int{}
 		byNameYear = map[string]int{}
 	)
 
-	for _, r := range results {
-		if r.err != nil {
+	iter(func(cat VietnamCatalog, err error, priority int) {
+		if err != nil {
 			if firstErr == nil {
-				firstErr = r.err
+				firstErr = err
 			}
-			continue
+			return
 		}
 		okCount++
-		if r.cat.TotalPages > maxPages {
-			maxPages = r.cat.TotalPages
+		if cat.TotalPages > maxPages {
+			maxPages = cat.TotalPages
 		}
-		if r.cat.TotalItems > totalItems {
-			totalItems = r.cat.TotalItems
+		if cat.TotalItems > totalItems {
+			totalItems = cat.TotalItems
 		}
-		for _, it := range r.cat.Items {
+		for _, it := range cat.Items {
 			sk := strings.ToLower(strings.TrimSpace(it.Slug))
 			nk := vnNormTitleKey(it.Name, it.Year)
 			existing := -1
@@ -87,11 +264,14 @@ func (s *VietnamService) fetchMergedCatalog(ctx context.Context, category, query
 				}
 			}
 			if existing >= 0 {
-				vnBackfillItem(&merged[existing], it)
+				vnBackfillItem(&merged[existing].item, it)
+				if priority < merged[existing].priority {
+					merged[existing].priority = priority
+				}
 				continue
 			}
 			idx := len(merged)
-			merged = append(merged, it)
+			merged = append(merged, vnScoredItem{item: it, priority: priority})
 			if sk != "" {
 				bySlug[sk] = idx
 			}
@@ -99,23 +279,30 @@ func (s *VietnamService) fetchMergedCatalog(ctx context.Context, category, query
 				byNameYear[nk] = idx
 			}
 		}
-	}
+	})
 
-	if okCount == 0 {
-		return VietnamCatalog{}, firstErr
+	// Sort strictly by release year descending; within the same year prefer theater/KKPhim hits and TMDB-linked titles.
+	sort.SliceStable(merged, func(i, j int) bool {
+		yi, yj := merged[i].item.Year, merged[j].item.Year
+		if yi != yj {
+			return yi > yj
+		}
+		if merged[i].priority != merged[j].priority {
+			return merged[i].priority < merged[j].priority
+		}
+		ti := merged[i].item.TMDBID != ""
+		tj := merged[j].item.TMDBID != ""
+		if ti != tj {
+			return ti
+		}
+		return false
+	})
+
+	out := make([]VietnamItem, len(merged))
+	for i := range merged {
+		out[i] = merged[i].item
 	}
-	if len(merged) > totalItems {
-		totalItems = len(merged)
-	}
-	return VietnamCatalog{
-		Source:     vietnamSourceAuto,
-		Category:   category,
-		Query:      query,
-		Page:       page,
-		TotalPages: maxPages,
-		TotalItems: totalItems,
-		Items:      merged,
-	}, nil
+	return out, maxPages, totalItems, okCount, firstErr
 }
 
 func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource, slug string) (VietnamDetail, error) {
@@ -149,7 +336,6 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 	}
 	wg.Wait()
 
-	// Pick the primary detail: preferred source first, then KKPhim > VSMOV > NguonC.
 	primaryIdx := -1
 	for i, j := range order {
 		if j.name == preferredSource && out[i].err == nil {
@@ -175,7 +361,6 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 	}
 
 	merged := out[primaryIdx].det
-	// Backfill missing metadata from other sources.
 	for i := range order {
 		if i == primaryIdx || out[i].err != nil {
 			continue
@@ -183,7 +368,6 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 		vnBackfillDetail(&merged, out[i].det)
 	}
 
-	// Count how many sources have playable servers so we only add source tags when merging multiple.
 	playableSources := 0
 	for i := range order {
 		if out[i].err == nil && vnDetailHasPlayable(out[i].det) {
@@ -192,12 +376,12 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 	}
 
 	var servers []VietnamServer
-	addFrom := func(idx int) {
-		if out[idx].err != nil {
-			return
+	for i := range order {
+		if out[i].err != nil {
+			continue
 		}
-		label := order[idx].label
-		for _, srv := range out[idx].det.Servers {
+		label := order[i].label
+		for _, srv := range out[i].det.Servers {
 			if !vnServerHasPlayable(srv) {
 				continue
 			}
@@ -207,11 +391,6 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 			}
 			servers = append(servers, cp)
 		}
-	}
-
-	// Always put KKPhim direct HLS servers first, then VSMOV, then NguonC.
-	for i := range order {
-		addFrom(i)
 	}
 	if len(servers) == 0 {
 		servers = merged.Servers
