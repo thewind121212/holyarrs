@@ -40,6 +40,7 @@
 	const episodes = $derived(activeServer?.episodes ?? []);
 	const activeEp = $derived(episodes[episodeIdx] ?? episodes[0] ?? null);
 	const canStream = $derived(!!activeEp?.has_stream);
+	const externalLinks = $derived(detail?.external_links ?? []);
 	const titleHref = $derived(shown ? vietnamTitleHref(shown) : '');
 	const hasTmdb = $derived(!!shown?.tmdb_id);
 </script>
@@ -129,14 +130,28 @@
 					</div>
 				</div>
 
-				{#if !canStream}
+				{#if !canStream && externalLinks.length === 0}
 					<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
 				{/if}
 
 				<div class="vn-actions">
-					<Button variant="primary" icon="play" disabled={!canStream || busyWatch} onclick={onwatch}>
-						{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
-					</Button>
+					{#if canStream}
+						<Button variant="primary" icon="play" disabled={busyWatch} onclick={onwatch}>
+							{busyWatch ? t('discover.vietnam.preparing') : t('discover.vietnam.watch')}
+						</Button>
+					{/if}
+					{#each externalLinks as ext, i (ext.url)}
+						<a
+							class="vn-link-btn"
+							class:vn-ext-primary={!canStream && i === 0}
+							href={ext.url}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="play" size={16} />
+							<span>{t('discover.vietnam.watchOn', { site: ext.label })}</span>
+						</a>
+					{/each}
 					{#if nativeAction && onnative}
 						<Button icon={nativeAction === 'add' ? 'plus' : 'wish'} onclick={onnative}>
 							{nativeAction === 'add' ? t('discover.vietnam.addToLibrary') : t('discover.vietnam.requestTitle')}
@@ -150,10 +165,24 @@
 					{/if}
 				</div>
 			{:else}
-				<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
+				{#if externalLinks.length === 0}
+					<p class="vn-hint">{t('discover.vietnam.noStream')}</p>
+				{/if}
 				<div class="vn-actions">
+					{#each externalLinks as ext, i (ext.url)}
+						<a
+							class="vn-link-btn"
+							class:vn-ext-primary={i === 0}
+							href={ext.url}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="play" size={16} />
+							<span>{t('discover.vietnam.watchOn', { site: ext.label })}</span>
+						</a>
+					{/each}
 					{#if nativeAction && onnative}
-						<Button variant="primary" icon={nativeAction === 'add' ? 'plus' : 'wish'} onclick={onnative}>
+						<Button variant={externalLinks.length === 0 ? 'primary' : undefined} icon={nativeAction === 'add' ? 'plus' : 'wish'} onclick={onnative}>
 							{nativeAction === 'add' ? t('discover.vietnam.addToLibrary') : t('discover.vietnam.requestTitle')}
 						</Button>
 					{/if}
@@ -312,6 +341,11 @@
 		font-size: var(--text-sm);
 		font-weight: 600;
 		text-decoration: none;
+	}
+	.vn-link-btn.vn-ext-primary {
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
+		color: var(--text-on-red);
 	}
 	.vn-hint {
 		margin: 0;

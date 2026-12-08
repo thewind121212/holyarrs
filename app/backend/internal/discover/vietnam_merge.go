@@ -388,7 +388,7 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 		}
 	}
 	if primaryIdx < 0 {
-		if seedDet, ok := vnLookupClassicSeedDetail(slug); ok {
+		if seedDet, ok := s.vnLookupClassicSeedDetail(slug); ok {
 			return seedDet, nil
 		}
 		for i := range order {
@@ -435,6 +435,9 @@ func (s *VietnamService) fetchMergedDetail(ctx context.Context, preferredSource,
 		servers = merged.Servers
 	}
 	merged.Servers = servers
+	if len(merged.ExternalLinks) == 0 {
+		merged.ExternalLinks = vnLookupClassicSeedLinks(slug)
+	}
 	return merged, nil
 }
 

@@ -43,6 +43,11 @@ export interface VietnamServer {
 	episodes: VietnamEpisode[];
 }
 
+export interface VietnamExternalLink {
+	label: string;
+	url: string;
+}
+
 export interface VietnamDetail extends VietnamItem {
 	description?: string;
 	status?: string;
@@ -51,6 +56,7 @@ export interface VietnamDetail extends VietnamItem {
 	actors?: string[];
 	directors?: string[];
 	servers: VietnamServer[];
+	external_links?: VietnamExternalLink[];
 }
 
 export interface VietnamStreamSession {

@@ -206,6 +206,7 @@ export {
 	type VietnamCategory,
 	type VietnamDetail,
 	type VietnamEpisode,
+	type VietnamExternalLink,
 	type VietnamHistoryItem,
 	type VietnamItem,
 	type VietnamServer,

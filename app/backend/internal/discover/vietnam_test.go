@@ -511,7 +511,7 @@ func TestVietnamClassicsFilter(t *testing.T) {
 	}
 
 	seedDet, err := vn.Detail(t.Context(), "classic", "thang-bom")
-	if err != nil || seedDet.Name != "Thằng Bờm" || seedDet.Year != 1987 {
-		t.Fatalf("expected classic seed fallback detail, got err=%v det=%+v", err, seedDet)
+	if err != nil || seedDet.Name != "Thằng Bờm" || seedDet.Year != 1987 || len(seedDet.ExternalLinks) == 0 || !strings.HasPrefix(seedDet.Poster, "/api/v1/vietnam/image/") {
+		t.Fatalf("expected classic seed fallback detail with links and poster, got err=%v det=%+v", err, seedDet)
 	}
 }

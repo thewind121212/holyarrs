@@ -903,5 +903,6 @@
 	"discover.vietnam.upNext": "Up next",
 	"discover.vietnam.upNextIn": "Up next in {sec}s",
 	"discover.vietnam.playNow": "Play now",
-	"discover.vietnam.catClassics": "Classics"
+	"discover.vietnam.catClassics": "Classics",
+	"discover.vietnam.watchOn": "Watch on {site}"
 }

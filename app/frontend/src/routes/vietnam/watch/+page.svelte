@@ -55,6 +55,8 @@
 	const hasPrevEp = $derived(safeEpIdx > 0 && !!episodes[safeEpIdx - 1]?.has_stream);
 	const hasNextEp = $derived(safeEpIdx + 1 < episodes.length && !!episodes[safeEpIdx + 1]?.has_stream);
 	const nextEpLabel = $derived(hasNextEp ? episodes[safeEpIdx + 1]?.name ?? '' : '');
+	const externalLinks = $derived(detail?.external_links ?? []);
+	const hasAnyStream = $derived(servers.some((s) => s.episodes.some((e) => e.has_stream)));
 
 	const activeCard = $derived(detail ? vietnamToExploreCard(detail) : null);
 	const nativeAction = $derived(activeCard && flow ? flow.action(activeCard) : null);
@@ -280,27 +282,46 @@
 			<Button variant="primary" onclick={() => retryNonce++}>{t('discover.vietnam.retry')}</Button>
 		</div>
 	{:else}
-		<VietnamPlayer
-			{session}
-			title={detail?.name ?? ''}
-			poster={detail?.backdrop || detail?.poster || ''}
-			{startTime}
-			loading={detailLoading || streamLoading}
-			streamError={streamErr}
-			hasPrev={hasPrevEp}
-			hasNext={hasNextEp}
-			nextLabel={nextEpLabel}
-			switching={streamLoading}
-			{savedAtTime}
-			onprev={() => {
-				if (hasPrevEp) selectPlayback(safeServerIdx, safeEpIdx - 1);
-			}}
-			onnext={() => {
-				if (hasNextEp) selectPlayback(safeServerIdx, safeEpIdx + 1);
-			}}
-			onretry={() => retryNonce++}
-			onprogress={(tm, dur, flush) => recordProgress(tm, dur, flush)}
-		/>
+		{#if !hasAnyStream && externalLinks.length > 0 && !detailLoading}
+			<div class="vn-empty">
+				<div class="vn-ext-row">
+					{#each externalLinks as ext, i (ext.url)}
+						<a
+							class="vn-link-btn"
+							class:vn-ext-primary={i === 0}
+							href={ext.url}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="play" size={16} />
+							<span>{t('discover.vietnam.watchOn', { site: ext.label })}</span>
+						</a>
+					{/each}
+				</div>
+			</div>
+		{:else}
+			<VietnamPlayer
+				{session}
+				title={detail?.name ?? ''}
+				poster={detail?.backdrop || detail?.poster || ''}
+				{startTime}
+				loading={detailLoading || streamLoading}
+				streamError={streamErr}
+				hasPrev={hasPrevEp}
+				hasNext={hasNextEp}
+				nextLabel={nextEpLabel}
+				switching={streamLoading}
+				{savedAtTime}
+				onprev={() => {
+					if (hasPrevEp) selectPlayback(safeServerIdx, safeEpIdx - 1);
+				}}
+				onnext={() => {
+					if (hasNextEp) selectPlayback(safeServerIdx, safeEpIdx + 1);
+				}}
+				onretry={() => retryNonce++}
+				onprogress={(tm, dur, flush) => recordProgress(tm, dur, flush)}
+			/>
+		{/if}
 
 		{#if detailLoading && !detail}
 			<div class="vn-sk">
@@ -451,6 +472,17 @@
 	}
 	.vn-empty p {
 		margin: 0;
+	}
+	.vn-ext-row {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 10px;
+	}
+	.vn-link-btn.vn-ext-primary {
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
+		color: var(--text-on-red);
 	}
 	.vn-sk {
 		display: flex;

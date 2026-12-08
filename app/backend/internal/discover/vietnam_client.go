@@ -87,16 +87,23 @@ type VietnamServer struct {
 	Episodes []VietnamEpisode `json:"episodes"`
 }
 
+// VietnamExternalLink points to an external official stream (YouTube, VTVGo) when no direct HLS mirror exists.
+type VietnamExternalLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
 // VietnamDetail is the full title view with playable servers and episodes.
 type VietnamDetail struct {
 	VietnamItem
-	Description string          `json:"description,omitempty"`
-	Status      string          `json:"status,omitempty"`
-	Genres      []string        `json:"genres,omitempty"`
-	Countries   []string        `json:"countries,omitempty"`
-	Actors      []string        `json:"actors,omitempty"`
-	Directors   []string        `json:"directors,omitempty"`
-	Servers     []VietnamServer `json:"servers"`
+	Description   string                `json:"description,omitempty"`
+	Status        string                `json:"status,omitempty"`
+	Genres        []string              `json:"genres,omitempty"`
+	Countries     []string              `json:"countries,omitempty"`
+	Actors        []string              `json:"actors,omitempty"`
+	Directors     []string              `json:"directors,omitempty"`
+	Servers       []VietnamServer       `json:"servers"`
+	ExternalLinks []VietnamExternalLink `json:"external_links,omitempty"`
 }
 
 // VietnamService fetches Vietnamese catalogs and relays same-origin HLS streams

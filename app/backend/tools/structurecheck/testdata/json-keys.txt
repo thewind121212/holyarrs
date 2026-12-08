@@ -711,6 +711,7 @@ ext_name
 external
 external_id
 external_ids
+external_links
 externals
 extra
 extra_folders
