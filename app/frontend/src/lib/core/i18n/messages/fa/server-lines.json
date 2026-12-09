@@ -1389,6 +1389,7 @@
 	"server.accounts.api-key-changed": "کلید API {label} تغییر کرد",
 	"server.accounts.only-the-owner-and-admins-may-2": "فقط مالک و مدیران، پس از ورود، می‌توانند کلید را تغییر دهند",
 	"server.metadata.your-router-or-vpn-is-sending": "روتر یا VPN شما HolyArrs را به یک نشانی جعلی (198.18.x.x) می‌فرستد. معمولاً این کار Clash یا Surge است. {host} را به فهرست اتصال مستقیم آن اضافه کنید.",
+	"server.metadata.your-router-or-vpn-is-sending-2": "روتر یا VPN شما HolyArrs را به یک نشانی جعلی (198.18.x.x) می‌فرستد. معمولاً این کار Clash یا Surge است. {host} را به فهرست اتصال مستقیم آن اضافه کنید. اگر این کمکی نکرد، HOLYARRS_ALLOW_FAKEIP=1 را تنظیم کنید و HolyArrs را دوباره راه‌اندازی کنید.",
 	"server.mediaservers.send-enabled-true-label-holyarrs-askers": "{\"enabled\": true, \"label\": \"holyarrs\", \"askers\": false} را بفرستید",
 	"server.mediaservers.turn-on-label-requested-titles-first": "اول برچسب زدن به عنوان‌های درخواستی را روشن کنید",
 	"server.mediaservers.a-label-needs-1-to-64": "برچسب باید ۱ تا ۶۴ نویسه باشد",
@@ -2508,7 +2509,10 @@
 	"server.migrate.album-choices-are-not-here-yet": "{d}؛ {n} انتخاب آلبوم هنوز اینجا نیست، پس رد شد: {names}. وقتی ظاهر شدند، آن‌ها را در صفحهٔ هنرمند تنظیم کن",
 	"server.subtitles.put-back-the-timing-of-from": "زمان‌بندی {rel} به پیش از اصلاح همگامی برگردانده شد",
 	"server.shows.keep-up-to-date-only-episodes": "{name}: به‌روز نگه داشتن فقط برای قسمت‌هایی که دارید",
+	"server.library.deleted-for-good": "{path} برای همیشه حذف شد",
 	"server.library.send-kind-movie-show-or-music": "?kind=movie، show یا music را بفرستید",
+	"server.library.this-version-s-file-is-back": "فایل این نسخه دوباره روی دیسک است؛ ابتدا عنوان را دوباره اسکن کنید",
+	"server.library.version-library-folder-unread": "پوشه کتابخانه این نسخه خوانده نمی‌شود یا خالی است؛ مطمئن شوید درایو آن وصل است",
 	"server.discover.add-a-writable-movies-or-tv": "Add a writable Movies or TV shows Library folder in Settings first.",
 	"server.discover.could-not-fetch-stream-segment": "Could not fetch stream segment.",
 	"server.discover.could-not-load-hls-playlist": "Could not load HLS playlist.",
@@ -2536,5 +2540,7 @@
 	"server.discover.could-not-load-watch-progress": "Could not load watch progress.",
 	"server.discover.could-not-remove-watch-progress": "Could not remove watch progress.",
 	"server.discover.could-not-save-watch-progress": "Could not save watch progress.",
-	"server.discover.source-and-slug-are-required": "Source and slug are required."
+	"server.discover.source-and-slug-are-required": "Source and slug are required.",
+	"server.discover.vtvgo": "VTVGo",
+	"server.discover.youtube": "YouTube"
 }
